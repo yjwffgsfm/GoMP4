@@ -85,7 +85,6 @@ var ignoredHeaderKeys = map[string]bool{
 	"forwarded": true,
 }
 
-
 // filterHeaderText 按 ignoredHeaderKeys 过滤一遍规则文本，返回干净的多行内容。
 func filterHeaderText(raw string) string {
 	kept := []string{}

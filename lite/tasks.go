@@ -190,15 +190,14 @@ func (m *taskManager) load() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i := range list {
-		t := list[i]
+		// 直接取切片元素的指针：Task 内含 sync.Mutex，不能按值复制
+		t := &list[i]
 		if t.State == stateRunning || t.State == stateQueued {
 			t.State = stateInterrupted
 			t.Note = "服务重启，任务中断"
 		}
-		item := t
-		item.mu = sync.Mutex{}
-		m.byID[item.ID] = &item
-		m.order = append(m.order, item.ID)
+		m.byID[t.ID] = t
+		m.order = append(m.order, t.ID)
 	}
 	if len(m.order) > 200 {
 		m.order = m.order[len(m.order)-200:]

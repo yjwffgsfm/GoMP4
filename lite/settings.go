@@ -10,12 +10,12 @@ import (
 
 // Settings 是落在 ./config/settings.json 的可调项。
 type Settings struct {
-	Concurrency    int               `json:"concurrency"`
-	UserAgent      string            `json:"userAgent"`
-	AutoRemux      bool              `json:"autoRemux"`
-	SaveSubdir     string            `json:"saveSubdir"`
-	DefaultCookie  string            `json:"defaultCookie"`
-	DeleteSegments bool              `json:"deleteSegments"`
+	Concurrency    int    `json:"concurrency"`
+	UserAgent      string `json:"userAgent"`
+	AutoRemux      bool   `json:"autoRemux"`
+	SaveSubdir     string `json:"saveSubdir"`
+	DefaultCookie  string `json:"defaultCookie"`
+	DeleteSegments bool   `json:"deleteSegments"`
 	// HeaderRules 记住「哪个域名用过哪些自定义请求头」，下次自动套用。
 	HeaderRules map[string]string `json:"headerRules,omitempty"`
 }

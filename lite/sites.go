@@ -99,11 +99,11 @@ func (ad *biliAdapter) matches(u *url.URL) bool {
 }
 
 type biliViewData struct {
-	Bvid    string `json:"bvid"`
-	Title   string `json:"title"`
-	Cid     int64  `json:"cid"`
-	Pages   []biliPage `json:"pages"`
-	Duration int   `json:"duration"`
+	Bvid     string     `json:"bvid"`
+	Title    string     `json:"title"`
+	Cid      int64      `json:"cid"`
+	Pages    []biliPage `json:"pages"`
+	Duration int        `json:"duration"`
 }
 
 type biliPage struct {
@@ -250,16 +250,16 @@ func (ad *biliAdapter) probe(ctx context.Context, rawURL string, opts reqOpts) (
 				label = fmt.Sprintf("%dp", v.Height)
 			}
 			it := Item{
-				Kind:    "mux",
-				URL:     firstNonEmpty(v.BaseURL, v.BaseURL2),
-				Name:    name + ".mp4",
-				Width:   v.Width,
-				Height:  v.Height,
+				Kind:      "mux",
+				URL:       firstNonEmpty(v.BaseURL, v.BaseURL2),
+				Name:      name + ".mp4",
+				Width:     v.Width,
+				Height:    v.Height,
 				Bandwidth: v.Bandwidth,
-				Referer: biliReferer,
-				Type:    v.MimeType,
-				Note:    fmt.Sprintf("%s · %s · 音视频分离，下载后自动合并", label, firstCodec(v.Codecs)),
-				Source:  "B站接口",
+				Referer:   biliReferer,
+				Type:      v.MimeType,
+				Note:      fmt.Sprintf("%s · %s · 音视频分离，下载后自动合并", label, firstCodec(v.Codecs)),
+				Source:    "B站接口",
 			}
 			if audio != nil {
 				it.AudioURL = firstNonEmpty(audio.BaseURL, audio.BaseURL2)

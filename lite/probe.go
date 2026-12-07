@@ -51,12 +51,12 @@ type cand struct {
 }
 
 var (
-	tagSrcRe = regexp.MustCompile(`(?is)<(?:video|audio|source|embed)\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']`)
-	iframeRe = regexp.MustCompile(`(?is)<iframe\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']`)
-	metaRe   = regexp.MustCompile(`(?is)<meta\b[^>]*>`)
-	propRe   = regexp.MustCompile(`(?i)(?:property|name)\s*=\s*["']([^"']+)["']`)
-	contRe   = regexp.MustCompile(`(?is)content\s*=\s*["']([^"']*)["']`)
-	titleRe  = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	tagSrcRe   = regexp.MustCompile(`(?is)<(?:video|audio|source|embed)\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']`)
+	iframeRe   = regexp.MustCompile(`(?is)<iframe\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']`)
+	metaRe     = regexp.MustCompile(`(?is)<meta\b[^>]*>`)
+	propRe     = regexp.MustCompile(`(?i)(?:property|name)\s*=\s*["']([^"']+)["']`)
+	contRe     = regexp.MustCompile(`(?is)content\s*=\s*["']([^"']*)["']`)
+	titleRe    = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
 	mediaURLRe = regexp.MustCompile(`(?i)(?:https?:)?//[^\s"'<>\\)]+?\.(?:m3u8|mpd|mp4|webm|mkv|flv|mov|m4v|m4s|cmfv|cmfa|ts|mp3|m4a|aac|flac|ogg|wav|opus)(?:\?[^\s"'<>\\)]*)?`)
 )
 
@@ -449,7 +449,6 @@ func (a *app) inspectDASH(ctx context.Context, rawURL, ctype string, opts reqOpt
 	return it
 }
 
-
 // qualityDir 从路径里识别 480p / 720p / 1080p 这类清晰度目录，用来区分同名播放列表。
 var qualityDirRe = regexp.MustCompile(`^\d{3,4}p$`)
 
@@ -502,4 +501,3 @@ func repLabel(r mpdRep) string {
 	}
 	return strings.Join(parts, " · ")
 }
-

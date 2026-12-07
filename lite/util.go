@@ -32,7 +32,6 @@ func normalizeCookie(s string) string {
 	return s
 }
 
-
 // child 生成一个继承鉴权信息与代理设置的子请求参数（用于分片、播放列表等二次请求）。
 func (o reqOpts) child() reqOpts {
 	return reqOpts{
