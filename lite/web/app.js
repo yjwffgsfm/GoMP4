@@ -314,7 +314,7 @@
       return `<div class="task">
         <div class="task-thumb" id="thumb-${esc(t.id)}">
           <img src="/thumb/${encodeURIComponent(t.id)}.jpg" alt="" loading="lazy"
-               onerror="this.parentNode.classList.add('noimg');this.remove();">
+               onerror="this.remove();">
         </div>
         <div class="task-body">
         <div class="task-head">

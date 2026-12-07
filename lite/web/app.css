@@ -363,7 +363,6 @@ kbd {
   display: grid; place-items: center; border: 1px solid var(--line);
 }
 .task-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.task-thumb.noimg::after { content: "▶"; color: var(--muted); font-size: 16px; }
 .task-body { flex: 1 1 auto; min-width: 0; }
 .task-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rowthumb {
