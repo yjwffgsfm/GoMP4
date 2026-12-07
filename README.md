@@ -218,18 +218,3 @@ node --check web/app.js
 ```
 
 技术细节（出网策略、下载实现、接口列表）见 [`lite/README.md`](lite/README.md)。
-
-## 九、发版
-
-```bash
-git tag v1.0.2
-git push origin v1.0.2
-```
-
-推上去后 GitHub Actions 会自动：
-
-1. 构建 `linux/amd64` + `linux/arm64` 双架构镜像；
-2. 推到 `ghcr.io/yjwffgsfm/gomp4:v1.0.2`（同时更新 `latest`）；
-3. 生成一个 GitHub Release。
-
-镜像包第一次发布后，如果拉取提示无权限，去仓库的 **Packages** 设置里把该包设为 public。
