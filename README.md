@@ -26,7 +26,7 @@ docker compose up -d
 想固定版本，把 compose 里的 `:latest` 换成具体 tag：
 
 ```yaml
-image: ghcr.io/yjwffgsfm/gomp4:v1.0.0
+image: ghcr.io/yjwffgsfm/gomp4:v1.0.1
 ```
 
 ### 方式 B：clone 下来自己构建
@@ -222,14 +222,14 @@ node --check web/app.js
 ## 九、发版
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 推上去后 GitHub Actions 会自动：
 
 1. 构建 `linux/amd64` + `linux/arm64` 双架构镜像；
-2. 推到 `ghcr.io/yjwffgsfm/gomp4:v1.0.0`（同时更新 `latest`）；
+2. 推到 `ghcr.io/yjwffgsfm/gomp4:v1.0.1`（同时更新 `latest`）；
 3. 生成一个 GitHub Release。
 
 镜像包第一次发布后，如果拉取提示无权限，去仓库的 **Packages** 设置里把该包设为 public。
