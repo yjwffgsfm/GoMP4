@@ -72,6 +72,7 @@
       $('pageTitle').textContent = meta[0];
       $('pageSub').textContent = meta[1];
       $('pageKicker').textContent = meta[2];
+      $('pageIndex').textContent = { parse: '01', tasks: '02', files: '03', settings: '04' }[name];
       document.title = meta[0] + ' · GoMP4';
       document.body.dataset.page = name;
     }
