@@ -54,10 +54,10 @@
 
   // ---------- 标签页 / 主题 ----------
   const PAGE_META = {
-    parse: ['解析', '粘贴链接，解析出可下载的媒体', 'INGEST / 01'],
-    tasks: ['任务', '下载队列、实时速度与传输进度', 'QUEUE / 02'],
-    files: ['文件', '本地媒体库，播放、转码与管理', 'LIBRARY / 03'],
-    settings: ['设置', '下载偏好、网络规则与解析工具', 'CONFIG / 04'],
+    parse: ['解析', '粘贴链接，解析出可下载的媒体', '解析模块'],
+    tasks: ['任务', '下载队列、实时速度与传输进度', '任务模块'],
+    files: ['文件', '本地媒体库，播放、转码与管理', '文件模块'],
+    settings: ['设置', '下载偏好、网络规则与解析工具', '设置模块'],
   };
 
   function switchTab(name) {
@@ -72,7 +72,6 @@
       $('pageTitle').textContent = meta[0];
       $('pageSub').textContent = meta[1];
       $('pageKicker').textContent = meta[2];
-      $('pageIndex').textContent = { parse: '01', tasks: '02', files: '03', settings: '04' }[name];
       document.title = meta[0] + ' · GoMP4';
       document.body.dataset.page = name;
     }
@@ -121,8 +120,8 @@
     healthPill.classList.remove('offline');
     $('healthText').textContent = '引擎运行正常';
     $('ver').textContent = 'v' + d.version;
-    $('eng').textContent = 'FFMPEG ' + (d.ffmpeg ? 'READY' : 'OFF') + ' · YT-DLP ' + (d.ytdlp ? 'READY' : 'OFF');
-    $('disk').textContent = 'DISK FREE · ' + fmtSize(d.diskFree);
+    $('eng').textContent = 'ffmpeg ' + (d.ffmpeg ? '可用' : '未安装') + ' · yt-dlp ' + (d.ytdlp ? '可用' : '未安装');
+    $('disk').textContent = '剩余 ' + fmtSize(d.diskFree);
   }
 
   // ---------- 解析 ----------
