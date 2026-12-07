@@ -210,6 +210,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .f > .v > textarea { flex: 1 1 100%; }
 
 details.adv { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; }
+.card > details.adv:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
 details.adv > summary {
   cursor: pointer; font-size: 13px; color: var(--muted); list-style: none;
   display: flex; align-items: center; gap: 6px; user-select: none;
@@ -342,13 +343,15 @@ pre.log {
   border: 1px solid var(--line); border-radius: 16px; padding: 14px;
   box-shadow: var(--shadow); margin-bottom: 16px;
 }
-.hero-row { display: flex; align-items: center; gap: 10px; }
+.hero-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .hero-icon { color: var(--muted); display: inline-flex; flex: 0 0 auto; }
-#quickUrl {
-  flex: 1 1 auto; min-width: 0; height: 46px; font-size: 15px; padding: 0 16px;
-  border-radius: 12px; background: var(--card-soft); border: 1px solid transparent;
+.hero-label { font-size: 13px; font-weight: 600; }
+.hero-tip { font-size: 12px; color: var(--muted); }
+.hero #urls {
+  width: 100%; min-height: 88px; padding: 10px 14px; border-radius: 12px;
+  background: var(--card-soft); border: 1px solid transparent;
 }
-#quickUrl:focus { background: var(--card); }
+.hero #urls:focus { background: var(--card); }
 .hero-hint { font-size: 12px; color: var(--muted); margin-top: 9px; padding-left: 2px; }
 kbd {
   font: inherit; font-size: 11px; padding: 1px 5px; border-radius: 5px;

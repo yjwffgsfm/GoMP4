@@ -26,7 +26,7 @@ docker compose up -d
 想固定版本，把 compose 里的 `:latest` 换成具体 tag：
 
 ```yaml
-image: ghcr.io/yjwffgsfm/gomp4:v1.0.1
+image: ghcr.io/yjwffgsfm/gomp4:v1.0.2
 ```
 
 ### 方式 B：clone 下来自己构建
@@ -57,8 +57,8 @@ docker compose up -d --build
 
 ### 解析
 
-- 顶部一条大输入框：**粘贴网址即自动解析**，回车或点「解析」也行。
-- 下面的「批量粘贴」支持一行一个链接，行尾可跟「名称」「子目录」：
+- 顶部一个输入框：**粘贴即自动解析**，`Ctrl`+`Enter` 或点「解析」手动触发。
+- 一行一个链接，行尾可跟「名称」「子目录」，一次贴一堆也行：
   `https://example.com/a.m3u8 电影1 电影`
 - 结果表每行可**改成品文件名**、选清晰度档位、勾选后「批量下载」。
 
@@ -222,14 +222,14 @@ node --check web/app.js
 ## 九、发版
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 推上去后 GitHub Actions 会自动：
 
 1. 构建 `linux/amd64` + `linux/arm64` 双架构镜像；
-2. 推到 `ghcr.io/yjwffgsfm/gomp4:v1.0.1`（同时更新 `latest`）；
+2. 推到 `ghcr.io/yjwffgsfm/gomp4:v1.0.2`（同时更新 `latest`）；
 3. 生成一个 GitHub Release。
 
 镜像包第一次发布后，如果拉取提示无权限，去仓库的 **Packages** 设置里把该包设为 public。

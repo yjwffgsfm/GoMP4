@@ -117,14 +117,9 @@
     });
   }
 
-  async function probeAll(engine, overrideLines) {
+  async function probeAll(engine) {
     if (state.probing) return;
-    const jobs = (overrideLines && overrideLines.length)
-      ? overrideLines.map((line) => {
-          const parts = line.split(/\s+/);
-          return { url: parts[0], name: parts[1] || '', subdir: parts[2] || '' };
-        })
-      : parseInput();
+    const jobs = parseInput();
     if (!jobs.length) { toast('先填个网址', true); $('urls').focus(); return; }
     state.probing = true;
     state.results = [];
@@ -163,6 +158,8 @@
   }
 
   const kindLabel = (k) => ({ hls: 'HLS', dash: 'DASH', mux: '视频+音频', video: '视频', audio: '音频', ytdlp: 'yt-dlp' }[k] || k);
+  // 结果排序：可选清晰度的排最前，普通条目居中，DRM 下不了的沉底
+  const itemRank = (it) => (it.variants && it.variants.length ? 0 : it.drm ? 2 : 1);
 
   function renderResults() {
     $('resultCard').hidden = state.results.length === 0;
@@ -175,6 +172,7 @@
         return `<div class="group err"><h3>解析失败</h3><div class="src">${esc(g.url)}</div><div class="err">${esc(g.error)}</div></div>`;
       }
       okCount++;
+      g.items.sort((a, b) => itemRank(a) - itemRank(b));
       const rows = g.items.map((it, ii) => {
         const key = gi + '-' + ii;
         const drm = it.drm ? '<span class="kind drm">DRM</span>' : '';
@@ -473,19 +471,11 @@
     applyTheme(document.documentElement.dataset.theme !== 'dark');
   });
 
-  const quickLines = () => $('quickUrl').value.split('\n').map((l) => l.trim()).filter(Boolean);
-  const quickParse = () => {
-    const lines = quickLines();
-    if (!lines.length) { toast('先粘个网址', true); $('quickUrl').focus(); return; }
-    probeAll('', lines);
-  };
-  $('btnQuickParse').addEventListener('click', quickParse);
-  $('quickUrl').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); quickParse(); }
-  });
-  // 粘贴后自动解析（给 160ms 让输入框拿到内容）
-  $('quickUrl').addEventListener('paste', () => {
-    setTimeout(() => { if (!state.probing && quickLines().length) quickParse(); }, 160);
+  // 粘贴后自动解析：只在「填满空框」或「整段替换」时触发，往已有内容后面补一行不会打断
+  $('urls').addEventListener('paste', () => {
+    const ta = $('urls');
+    const replacesAll = !ta.value.trim() || (ta.selectionStart === 0 && ta.selectionEnd === ta.value.length);
+    setTimeout(() => { if (replacesAll && !state.probing && parseInput().length) probeAll(''); }, 160);
   });
   $('urls').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); probeAll(''); }

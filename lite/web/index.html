@@ -62,29 +62,24 @@
         <!-- ================= 解析 ================= -->
         <section class="panel" data-panel="parse">
           <div class="hero">
-            <div class="hero-row">
+            <div class="hero-head">
               <span class="hero-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
               </span>
-              <input id="quickUrl" type="text" placeholder="粘贴网址，回车 / 粘贴后自动解析" autocomplete="off" spellcheck="false">
-              <button class="primary" id="btnQuickParse">解析</button>
+              <label class="hero-label" for="urls">粘贴链接解析</label>
+              <span class="hero-tip">一行一个，行尾可跟「名称」「子目录」</span>
             </div>
-            <div class="hero-hint">支持网页、m3u8、mp4、B 站、YouTube… · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 也能触发 · 多个链接用下面的「批量粘贴」</div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h2>批量粘贴</h2>
-              <span class="sub">一行一个，可在链接后面跟「名称」「子目录」</span>
-            </div>
-            <textarea id="urls" rows="3" placeholder="https://example.com/a.m3u8 电影1 电影&#10;https://www.bilibili.com/video/BVxxxx"></textarea>
-            <div class="row" style="margin-top:12px">
+            <textarea id="urls" rows="2" placeholder="https://example.com/a.m3u8 电影1 电影&#10;https://www.bilibili.com/video/BVxxxx" spellcheck="false"></textarea>
+            <div class="row" style="margin-top:10px">
               <button class="primary" id="btnProbe">解析</button>
               <button id="btnProbeYtdlp">用 yt-dlp 解析</button>
               <button class="ghost" id="btnClear">清空</button>
               <span class="hint" id="probeHint"></span>
             </div>
+            <div class="hero-hint">支持网页、m3u8、mp4、B 站、YouTube… · 粘贴后自动解析 · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 手动触发</div>
+          </div>
 
+          <div class="card">
             <details class="adv">
               <summary>高级选项</summary>
               <div class="formgrid">
