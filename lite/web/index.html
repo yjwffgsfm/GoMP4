@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoMP4 · 视频下载器</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <span class="logo">▶</span>
+      <div class="brand-text">
+        <b>GoMP4</b>
+        <span class="ver" id="ver">v-</span>
+      </div>
+    </div>
+
+    <nav class="side-nav" id="mainTabs">
+      <button class="nav-item on" data-nav="parse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <span class="label">解析</span>
+      </button>
+      <button class="nav-item" data-nav="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span class="label">任务</span>
+        <span class="dot" id="taskBadge" hidden>0</span>
+      </button>
+      <button class="nav-item" data-nav="files">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span class="label">文件</span>
+      </button>
+      <button class="nav-item" data-nav="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span class="label">设置</span>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="side-chips">
+        <span class="chip-mini" id="eng">引擎检测中</span>
+        <span class="chip-mini" id="disk">磁盘 -</span>
+      </div>
+      <button class="icon-btn" id="btnTheme" title="切换深色 / 浅色" aria-label="切换主题">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M12 3.8a8.2 8.2 0 0 0 0 16.4z" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div class="content-inner">
+      <div class="page-head">
+        <h2 id="pageTitle">解析</h2>
+        <span class="sub" id="pageSub">粘贴链接，解析出可下载的媒体</span>
+      </div>
+
+      <main>
+        <!-- ================= 解析 ================= -->
+        <section class="panel" data-panel="parse">
+          <div class="hero">
+            <div class="hero-row">
+              <span class="hero-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+              </span>
+              <input id="quickUrl" type="text" placeholder="粘贴网址，回车 / 粘贴后自动解析" autocomplete="off" spellcheck="false">
+              <button class="primary" id="btnQuickParse">解析</button>
+            </div>
+            <div class="hero-hint">支持网页、m3u8、mp4、B 站、YouTube… · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 也能触发 · 多个链接用下面的「批量粘贴」</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>批量粘贴</h2>
+              <span class="sub">一行一个，可在链接后面跟「名称」「子目录」</span>
+            </div>
+            <textarea id="urls" rows="3" placeholder="https://example.com/a.m3u8 电影1 电影&#10;https://www.bilibili.com/video/BVxxxx"></textarea>
+            <div class="row" style="margin-top:12px">
+              <button class="primary" id="btnProbe">解析</button>
+              <button id="btnProbeYtdlp">用 yt-dlp 解析</button>
+              <button class="ghost" id="btnClear">清空</button>
+              <span class="hint" id="probeHint"></span>
+            </div>
+
+            <details class="adv">
+              <summary>高级选项</summary>
+              <div class="formgrid">
+                <label class="f">
+                  <span class="k">Cookie</span>
+                  <span class="v">
+                    <input type="text" id="cookie" placeholder="SESSDATA=…（只贴值也行）">
+                    <button type="button" class="link" id="btnCheckBili">检测 B 站登录</button>
+                    <span id="biliCheck" class="hint"></span>
+                  </span>
+                </label>
+                <label class="f">
+                  <span class="k">Referer</span>
+                  <span class="v"><input type="text" id="referer" placeholder="留空则自动用页面地址"></span>
+                </label>
+                <label class="f">
+                  <span class="k">UA</span>
+                  <span class="v"><input type="text" id="ua" placeholder="留空用默认 Chrome UA"></span>
+                </label>
+                <label class="f top">
+                  <span class="k">附加请求头</span>
+                  <span class="v">
+                    <textarea id="headers" rows="3" placeholder="一行一个，例如：&#10;Origin: https://example.com&#10;Referer: https://example.com/page"></textarea>
+                    <span class="hint">「设置 → 工具」可以从浏览器复制的 cURL 里自动提取</span>
+                  </span>
+                </label>
+                <label class="f">
+                  <span class="k">保存子目录</span>
+                  <span class="v"><input type="text" id="subdir" placeholder="留空存 download/ 根目录，例如 movies"></span>
+                </label>
+                <label class="f">
+                  <span class="k">代理</span>
+                  <span class="v">
+                    <select id="proxyMode">
+                      <option value="">跟随全局设置</option>
+                      <option value="none">不使用代理</option>
+                      <option value="custom">自定义代理</option>
+                    </select>
+                    <input type="text" id="proxyUrl" placeholder="socks5://127.0.0.1:1080" hidden>
+                  </span>
+                </label>
+                <div class="f">
+                  <span class="k">其它</span>
+                  <span class="v"><label class="hint" style="display:flex;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" id="deep"> 同时解析内嵌 iframe（最多 5 个）</label></span>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="card" id="resultCard" hidden>
+            <div class="card-head">
+              <h2 id="resultTitle">解析结果</h2>
+              <span class="sub" id="validStat"></span>
+              <div class="right">
+                <button class="ghost" id="btnSelectAll">全选</button>
+                <button class="ghost" id="btnUnselect">取消全选</button>
+                <button class="primary" id="btnBatchDownload">批量下载（0）</button>
+              </div>
+            </div>
+            <div id="results"></div>
+          </div>
+        </section>
+
+        <!-- ================= 任务 ================= -->
+        <section class="panel" data-panel="tasks" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>下载任务</h2>
+              <div class="right seg-tabs" id="taskTabs"></div>
+            </div>
+            <div id="tasks"><div class="empty">还没有任务。<b>去「解析」页贴个链接试试</b></div></div>
+            <div class="toolbar">
+              <span id="taskPageInfo"></span>
+              <button class="link" id="btnTaskPrev">上一页</button>
+              <button class="link" id="btnTaskNext">下一页</button>
+              <select id="taskPageSize" style="padding:4px 8px;font-size:12px">
+                <option value="10">每页 10</option>
+                <option value="20" selected>每页 20</option>
+                <option value="50">每页 50</option>
+              </select>
+              <button class="link" id="btnTaskSelAll">全选本页</button>
+              <button class="link danger" id="btnTaskDelSel">删除所选</button>
+              <button class="link danger" id="btnClearDone">清理已结束</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 文件 ================= -->
+        <section class="panel" data-panel="files" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>已下载文件</h2>
+              <div class="right"><button class="ghost" id="btnRefreshFiles">刷新</button></div>
+            </div>
+            <div id="files"><div class="empty">下载目录是空的</div></div>
+          </div>
+        </section>
+
+        <!-- ================= 设置 ================= -->
+        <section class="panel" data-panel="settings" hidden>
+          <div class="card">
+            <div class="card-head"><h2>下载设置</h2></div>
+            <div class="formgrid">
+              <label class="f"><span class="k">并发数</span><span class="v"><input type="number" id="sConcurrency" min="1" max="32" style="max-width:120px"><span class="hint">分片并行数，1–32</span></span></label>
+              <label class="f"><span class="k">默认 UA</span><span class="v"><input type="text" id="sUserAgent" placeholder="留空用内置 Chrome UA"></span></label>
+              <label class="f"><span class="k">默认 Cookie</span><span class="v"><input type="text" id="sCookie" placeholder="每次解析自动带上（B 站清晰度靠它）"></span></label>
+              <label class="f"><span class="k">保存子目录</span><span class="v"><input type="text" id="sSubdir" placeholder="例如 movies，留空存 download 根目录"></span></label>
+              <div class="f"><span class="k">自动转 MP4</span><span class="v"><label class="hint" style="display:flex;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" id="sAutoRemux"> HLS 下载完自动转封装成 MP4</label></span></div>
+              <div class="f"><span class="k">删分片</span><span class="v"><label class="hint" style="display:flex;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" id="sDeleteSegments"> 下载完成后删除临时分片（关掉会留着，占空间但能续传）</label></span></div>
+            </div>
+            <div class="toolbar">
+              <button class="primary" id="btnSaveSettings">保存设置</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>域名请求头</h2>
+              <span class="sub">按域名自动套用，解析同站点时不用重复填</span>
+              <div class="right"><button class="primary" id="btnAddRule">＋ 新增 / 修改</button></div>
+            </div>
+            <div id="ruleList"><div class="empty">还没有保存的规则</div></div>
+          </div>
+
+          <div class="card soft">
+            <div class="card-head">
+              <h2>工具</h2>
+              <div class="right"><button id="btnCurlOpen">从 cURL 提取请求头</button></div>
+            </div>
+            <div class="hint">在浏览器 Network 面板右键请求 → Copy → Copy as cURL，粘进来就能自动挑出 Referer / Origin / Cookie / UA 等有用的头。</div>
+          </div>
+
+          <div class="card soft">
+            <div class="card-head"><h2>关于</h2></div>
+            <div class="hint" style="line-height:1.9">
+              容器内不含浏览器，解析与下载均由服务端完成：<code class="mono">Go</code> 负责抓取与分片，
+              <code class="mono">ffmpeg</code> 负责转封装与合并，<code class="mono">yt-dlp</code> 作为兜底解析。
+              数据目录：<code class="mono">config/</code>（设置）、<code class="mono">data/</code>（任务与临时分片）、
+              <code class="mono">download/</code>（成品）。
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 播放器 ============ -->
+<div class="modal" id="player" hidden>
+  <div class="box">
+    <div class="bar2"><span id="playerName"></span><button class="link" id="btnClosePlayer">关闭</button></div>
+    <video id="video" controls></video>
+  </div>
+</div>
+
+<!-- ============ 域名请求头 编辑 ============ -->
+<div class="modal" id="ruleModal" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3 id="ruleModalTitle">新增 / 修改请求头</h3>
+      <button class="icon-btn" data-close="ruleModal" aria-label="关闭">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="formgrid" style="margin-top:0">
+        <label class="f"><span class="k">域名</span><span class="v"><input type="text" id="ruleHostM" placeholder="example.com（只要主机名）"></span></label>
+        <label class="f top"><span class="k">请求头</span><span class="v"><textarea id="ruleHeadersM" rows="6" placeholder="Referer: https://example.com/&#10;Origin: https://example.com&#10;Cookie: xxx=yyy"></textarea></span></label>
+      </div>
+      <div class="hint" style="margin-top:10px">留空请求头并保存，等于删除该域名的规则。</div>
+    </div>
+    <div class="sheet-foot">
+      <button class="ghost" data-close="ruleModal">取消</button>
+      <button class="primary" id="btnRuleSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 从 cURL 提取 ============ -->
+<div class="modal" id="curlModal" hidden>
+  <div class="sheet" style="max-width:680px">
+    <div class="sheet-head">
+      <h3>从浏览器复制的 cURL 提取请求头</h3>
+      <button class="icon-btn" data-close="curlModal" aria-label="关闭">✕</button>
+    </div>
+    <div class="sheet-body">
+      <textarea id="curlInput" rows="5" placeholder="在这里粘贴 Copy as cURL 的内容"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="btnCurlExtract">提取</button>
+        <span id="curlHint" class="hint"></span>
+      </div>
+      <div id="curlResult" hidden style="margin-top:14px">
+        <div class="hint" style="margin-bottom:6px">提取结果（可直接改）：</div>
+        <textarea id="curlOutput" rows="4"></textarea>
+        <div class="formgrid" style="margin-top:10px">
+          <label class="f"><span class="k">存为域名</span><span class="v"><input type="text" id="curlHost" placeholder="example.com"></span></label>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="ghost" data-close="curlModal">关闭</button>
+      <span style="flex:1"></span>
+      <button id="btnCurlFill">填入解析页请求头</button>
+      <button class="primary" id="btnCurlSaveRule" disabled>保存为该域名规则</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

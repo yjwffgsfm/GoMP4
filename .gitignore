@@ -1,0 +1,9 @@
+# 运行时数据（不进版本库）
+/config/*
+!/config/app.env.example
+/data/
+/download/
+
+# 构建产物
+/build/
+*.exe

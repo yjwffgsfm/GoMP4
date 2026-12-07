@@ -1,0 +1,376 @@
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const appVersion = "1.0.0"
+
+const defaultDoH = "https://doh.pub/dns-query,https://dns.alidns.com/resolve"
+
+//go:embed web
+var webFS embed.FS
+
+func envStr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func envInt(key string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return v
+	}
+	return def
+}
+
+func envInt64(key string, def int64) int64 {
+	if v, err := strconv.ParseInt(os.Getenv(key), 10, 64); err == nil {
+		return v
+	}
+	return def
+}
+
+type app struct {
+	dlDir        string
+	dataDir      string
+	configDir    string
+	maxBytes     int64
+	settings     *settingsStore
+	tasks        *taskManager
+	fetcher      *fetcher
+	basicAuth    string
+	allowPrivate bool
+	bili         *biliAdapter
+	doh          *dohResolver
+	hosts        *hostsMap
+}
+
+func main() {
+	a := &app{
+		dlDir:        envStr("DOWNLOAD_DIR", "/download"),
+		dataDir:      envStr("DATA_DIR", "/data"),
+		configDir:    envStr("CONFIG_DIR", "/config"),
+		maxBytes:     envInt64("MAX_BYTES", 0),
+		basicAuth:    envStr("BASIC_AUTH", ""),
+		allowPrivate: envStr("ALLOW_PRIVATE", "0") == "1",
+	}
+	for _, d := range []string{a.dlDir, a.dataDir, filepath.Join(a.dataDir, "tmp"), a.configDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			log.Fatalf("创建目录失败 %s: %v", d, err)
+		}
+	}
+	a.settings = newSettingsStore(filepath.Join(a.configDir, "settings.json"), envInt("CONCURRENCY", 8), envStr("USER_AGENT", ""))
+	a.doh = newDoH(envStr("DOH_URL", defaultDoH), envStr("INSECURE_TLS", "0") == "1")
+	a.hosts = newHostsMap([]string{"/etc/hosts", filepath.Join(a.configDir, "hosts")})
+	a.fetcher = newFetcher(a.allowPrivate, envStr("INSECURE_TLS", "0") == "1", a.settings.Agent(), envStr("PROXY_URL", ""), a.doh, a.hosts)
+	a.tasks = newTaskManager(a)
+	pruneTempDirs(filepath.Join(a.dataDir, "tmp"), 7*24*time.Hour)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", a.handleHealth)
+	mux.HandleFunc("GET /api/dns", a.handleDNS)
+	mux.HandleFunc("GET /api/bili/check", a.handleBiliCheck)
+	mux.HandleFunc("POST /api/probe", a.handleProbe)
+	mux.HandleFunc("POST /api/probe/expand", a.handleExpand)
+	mux.HandleFunc("POST /api/download", a.handleDownload)
+	mux.HandleFunc("POST /api/convert", a.handleConvert)
+	mux.HandleFunc("POST /api/extract", a.handleExtract)
+	mux.HandleFunc("GET /api/header-rules", a.handleHeaderRules)
+	mux.HandleFunc("PUT /api/header-rules", a.handleHeaderRules)
+	mux.HandleFunc("DELETE /api/header-rules", a.handleHeaderRules)
+	mux.HandleFunc("POST /api/parse-curl", a.handleParseCurl)
+	mux.HandleFunc("GET /api/tasks", a.handleTasks)
+	mux.HandleFunc("POST /api/tasks/{id}/cancel", a.handleCancel)
+	mux.HandleFunc("POST /api/tasks/{id}/pause", a.handlePause)
+	mux.HandleFunc("DELETE /api/tasks/{id}", a.handleDeleteTask)
+	mux.HandleFunc("GET /api/files", a.handleFiles)
+	mux.HandleFunc("DELETE /api/files", a.handleDeleteFile)
+	mux.HandleFunc("GET /files/{name}", a.handleGetFile)
+	mux.HandleFunc("GET /thumb/{name}", a.handleThumb)
+	mux.HandleFunc("GET /thumb-file/{name}", a.handleFileThumb)
+	mux.HandleFunc("GET /api/settings", a.handleGetSettings)
+	mux.HandleFunc("PUT /api/settings", a.handlePutSettings)
+	mux.HandleFunc("/", a.handleStatic)
+
+	addr := ":" + envStr("PORT", "8090")
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           withLogging(withBasicAuth(a.basicAuth, mux)),
+		ReadHeaderTimeout: 15 * time.Second,
+	}
+	log.Printf("GoMP4 %s 启动 | 监听 %s | 下载目录 %s | ffmpeg %v | 内网放行 %v | 自动转 MP4 %v | DoH %v",
+		appVersion, addr, a.dlDir, a.ffmpegAvailable(), a.allowPrivate, a.settings.Get().AutoRemux, a.doh.String())
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatalf("服务异常退出：%v", err)
+	}
+}
+
+// ---- 中间件 ----
+
+func withBasicAuth(creds string, next http.Handler) http.Handler {
+	if creds == "" {
+		return next
+	}
+	parts := strings.SplitN(creds, ":", 2)
+	if len(parts) != 2 || parts[0] == "" {
+		log.Printf("BASIC_AUTH 格式应为 用户名:密码，已忽略")
+		return next
+	}
+	user, pass := parts[0], parts[1]
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/health" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		u, p, ok := r.BasicAuth()
+		if !ok || subtle.ConstantTimeCompare([]byte(u), []byte(user)) != 1 ||
+			subtle.ConstantTimeCompare([]byte(p), []byte(pass)) != 1 {
+			w.Header().Set("WWW-Authenticate", `Basic realm="cat-catch-lite"`)
+			http.Error(w, "需要登录", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func withLogging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		if !strings.HasPrefix(r.URL.Path, "/api/tasks") {
+			log.Printf("%s %s %.0fms", r.Method, r.URL.Path, time.Since(start).Seconds()*1000)
+		}
+	})
+}
+
+// ---- 通用响应 ----
+
+func decodeJSON(r *http.Request, dst any) error {
+	defer r.Body.Close()
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+	if err := dec.Decode(dst); err != nil {
+		return fmt.Errorf("请求体解析失败：%v", err)
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, err error) {
+	msg := "未知错误"
+	if err != nil {
+		msg = err.Error()
+	}
+	writeJSON(w, code, map[string]any{"ok": false, "error": msg})
+}
+
+// ---- 接口 ----
+
+func (a *app) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"version":  appVersion,
+		"ffmpeg":   a.ffmpegAvailable(),
+		"ytdlp":    a.ytdlpAvailable(),
+		"diskFree": diskFree(a.dlDir),
+		"download": a.dlDir,
+		"auth":     a.basicAuth != "",
+	})
+}
+
+func (a *app) handleProbe(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL       string `json:"url"`
+		Cookie    string `json:"cookie"`
+		Referer   string `json:"referer"`
+		UserAgent string `json:"userAgent"`
+		Headers   string `json:"headers"`
+		Proxy     string `json:"proxy"`
+		Engine    string `json:"engine"`
+		Deep      bool   `json:"deep"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.URL = strings.TrimSpace(req.URL)
+	if req.URL == "" {
+		writeErr(w, http.StatusBadRequest, errString("请填写网址"))
+		return
+	}
+	if !strings.HasPrefix(req.URL, "http://") && !strings.HasPrefix(req.URL, "https://") {
+		req.URL = "https://" + req.URL
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+
+	cookie := normalizeCookie(req.Cookie)
+	if cookie == "" {
+		cookie = normalizeCookie(a.settings.Get().DefaultCookie)
+	}
+	// 没填自定义头时，用这个域名上次成功的那套
+	usedRule := ""
+	if strings.TrimSpace(req.Headers) == "" {
+		if rule := a.settings.HeaderRule(hostOf(req.URL)); rule != "" {
+			// 解析页面时不要用旧规则里的 referer，否则换视频会带错来源页
+			req.Headers = stripRefererRule(rule)
+			usedRule = hostOf(req.URL)
+		}
+	}
+	opts := reqOpts{
+		Cookie:  cookie,
+		Referer: req.Referer,
+		UA:      req.UserAgent,
+		Headers: parseHeaderLines(req.Headers),
+		Proxy:   req.Proxy,
+	}
+
+	var page *pageInfo
+	var items []Item
+	var err error
+	if strings.EqualFold(req.Engine, "ytdlp") {
+		page, items, err = a.probeYtdlp(ctx, req.URL, opts)
+	} else {
+		page, items, err = a.probe(ctx, req.URL, opts, req.Deep)
+	}
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err)
+		return
+	}
+	// 成功了就把这套自定义头记住，下次同域名自动带上
+	if strings.TrimSpace(req.Headers) != "" {
+		a.settings.RememberHeaders(hostOf(req.URL), filterHeaderText(req.Headers))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "page": page, "items": items, "usedRule": usedRule, "headersUsed": req.Headers})
+}
+
+func (a *app) handleExpand(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL     string `json:"url"`
+		Cookie  string `json:"cookie"`
+		Referer string `json:"referer"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	cookie := normalizeCookie(req.Cookie)
+	if cookie == "" {
+		cookie = normalizeCookie(a.settings.Get().DefaultCookie)
+	}
+	pl, err := a.fetchPlaylist(ctx, req.URL, reqOpts{Cookie: cookie, Referer: req.Referer})
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err)
+		return
+	}
+	out := []Variant{}
+	for _, v := range pl.Variants {
+		out = append(out, Variant{URL: v.URL, Bandwidth: v.Bandwidth, Width: v.Width, Height: v.Height, Codecs: v.Codecs, Label: variantLabel(v)})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "variants": out, "drm": pl.DRM})
+}
+
+func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "tasks": a.tasks.list()})
+}
+
+func (a *app) handleCancel(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !a.tasks.cancel(id) {
+		writeErr(w, http.StatusNotFound, errString("任务不存在"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *app) handlePause(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !a.tasks.pause(id) {
+		writeErr(w, http.StatusBadRequest, errString("任务不在运行中"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *app) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !a.tasks.remove(id) {
+		writeErr(w, http.StatusNotFound, errString("任务不存在"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *app) handleGetSettings(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": a.settings.Get(), "ffmpeg": a.ffmpegAvailable()})
+}
+
+func (a *app) handlePutSettings(w http.ResponseWriter, r *http.Request) {
+	var s Settings
+	if err := decodeJSON(r, &s); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := a.settings.Set(s); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": a.settings.Get()})
+}
+
+func (a *app) handleStatic(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	if name == "" {
+		name = "index.html"
+	}
+	var ctype string
+	switch name {
+	case "index.html":
+		ctype = "text/html; charset=utf-8"
+	case "app.css":
+		ctype = "text/css; charset=utf-8"
+	case "app.js":
+		ctype = "application/javascript; charset=utf-8"
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	data, err := webFS.ReadFile("web/" + name)
+	if err != nil {
+		http.Error(w, "页面缺失", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
+
+// diskFree 返回目录所在文件系统可用字节数。
+func diskFree(dir string) int64 {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}

@@ -1,0 +1,17 @@
+services:
+  gomp4:
+    build: ./lite
+    image: gomp4:local
+    container_name: gomp4
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    # 默认值都在镜像里。需要代理 / 登录 / 内网放行时，
+    # 新建 config/app.env 写上变量即可；没有这个文件也能正常启动。
+    env_file:
+      - path: ./config/app.env
+        required: false
+    volumes:
+      - ./config:/config
+      - ./data:/data
+      - ./download:/download
