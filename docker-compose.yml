@@ -1,6 +1,10 @@
 services:
   gomp4:
-    build: ./lite
+    build:
+      context: ./lite
+      args:
+        # 国内构建走阿里云源快很多；境外（或 GitHub Actions）留空即可
+        APK_MIRROR: "${APK_MIRROR:-mirrors.aliyun.com}"
     image: gomp4:local
     container_name: gomp4
     restart: unless-stopped
