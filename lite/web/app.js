@@ -54,33 +54,40 @@
 
   // ---------- 标签页 / 主题 ----------
   const PAGE_META = {
-    parse: ['解析', '粘贴链接，解析出可下载的媒体'],
-    tasks: ['下载任务', '进度、暂停与继续'],
-    files: ['已下载文件', '播放、提取音频、转 MP4'],
-    settings: ['设置', '下载参数与域名请求头'],
+    parse: ['媒体解析', '从链接到媒体文件，只需一步'],
+    tasks: ['下载任务', '实时掌控每一个下载队列与传输进度'],
+    files: ['媒体文件', '你的本地媒体库，随时播放与管理'],
+    settings: ['系统设置', '下载偏好、网络规则与解析工具'],
   };
 
   function switchTab(name) {
-    document.querySelectorAll('#mainTabs .nav-item').forEach((b) => b.classList.toggle('on', b.dataset.nav === name));
+    document.querySelectorAll('#mainTabs .nav-item').forEach((b) => {
+      const active = b.dataset.nav === name;
+      b.classList.toggle('on', active);
+      active ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    });
     document.querySelectorAll('main .panel').forEach((p) => { p.hidden = p.dataset.panel !== name; });
     const meta = PAGE_META[name];
     if (meta) {
       $('pageTitle').textContent = meta[0];
       $('pageSub').textContent = meta[1];
+      document.title = meta[0] + ' · GoMP4';
+      document.body.dataset.page = name;
     }
     window.scrollTo({ top: 0 });
   }
 
   function applyTheme(dark) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $('btnTheme').setAttribute('aria-pressed', String(dark));
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#070b14' : '#f2f5fa';
     try { localStorage.setItem('vdl-theme', dark ? 'dark' : 'light'); } catch (e) {}
   }
 
   function initTheme() {
     let saved = '';
     try { saved = localStorage.getItem('vdl-theme') || ''; } catch (e) {}
-    const dark = saved ? saved === 'dark' : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(dark);
+    applyTheme(saved ? saved === 'dark' : true);
   }
 
   // ---------- 表单取值 ----------
@@ -101,11 +108,19 @@
 
   // ---------- 健康 ----------
   async function loadHealth() {
-    const d = await api('/api/health');
-    if (!d || !d.ok) return;
+    const healthPill = document.querySelector('.health-pill');
+    let d;
+    try { d = await api('/api/health'); } catch (e) { d = null; }
+    if (!d || !d.ok) {
+      $('healthText').textContent = '服务连接异常';
+      healthPill.classList.add('offline');
+      return;
+    }
+    healthPill.classList.remove('offline');
+    $('healthText').textContent = '所有系统运行正常';
     $('ver').textContent = 'v' + d.version;
-    $('eng').textContent = 'ffmpeg ' + (d.ffmpeg ? '✓' : '✗') + ' · yt-dlp ' + (d.ytdlp ? '✓' : '✗');
-    $('disk').textContent = '磁盘剩余 ' + fmtSize(d.diskFree);
+    $('eng').textContent = 'FFMPEG ' + (d.ffmpeg ? 'READY' : 'OFF') + ' · YT-DLP ' + (d.ytdlp ? 'READY' : 'OFF');
+    $('disk').textContent = 'DISK FREE · ' + fmtSize(d.diskFree);
   }
 
   // ---------- 解析 ----------
@@ -269,6 +284,9 @@
     const tabs = [['all', '全部'], ['active', '进行中'], ['done', '已完成'], ['failed', '失败/中断']];
     $('taskTabs').innerHTML = tabs.map(([k, label]) =>
       `<button data-tab="${k}" class="${state.tasksFilter === k ? 'on' : ''}">${label} ${counts[k] || 0}</button>`).join('');
+    $('statTaskTotal').textContent = counts.all;
+    $('statTaskActive').textContent = counts.active;
+    $('statTaskDone').textContent = counts.done;
     const badge = $('taskBadge');
     if (counts.active > 0) { badge.textContent = String(counts.active); badge.hidden = false; }
     else { badge.hidden = true; }
@@ -363,8 +381,11 @@
     const d = await api('/api/files');
     if (!d || !d.ok) return;
     state.files = d.files || [];
+    $('statFileCount').textContent = state.files.length;
+    $('statFileSize').textContent = state.files.length ? fmtSize(state.files.reduce((sum, f) => sum + (f.size || 0), 0)) : '0 B';
+    $('statFilePlayable').textContent = state.files.filter((f) => playable(f.name)).length;
     const box = $('files');
-    if (!state.files.length) { box.innerHTML = '<div class="empty">下载目录是空的</div>'; return; }
+    if (!state.files.length) { box.innerHTML = '<div class="empty"><b>媒体库还是空的</b><span>下载完成的视频会出现在这里</span></div>'; return; }
     box.innerHTML = '<table><thead><tr><th>文件</th><th>大小</th><th class="hide-sm">时间</th><th>操作</th></tr></thead><tbody>' +
       state.files.map((f) => {
         const when = new Date(f.mtime * 1000).toLocaleString('zh-CN', { hour12: false });
@@ -672,7 +693,8 @@
 
   // ---------- 启动 ----------
   initTheme();
-  switchTab('parse');
+  const initialTab = new URLSearchParams(location.search).get('tab') || 'parse';
+  switchTab(PAGE_META[initialTab] ? initialTab : 'parse');
   loadHealth();
   loadSettings();
   loadRules();
