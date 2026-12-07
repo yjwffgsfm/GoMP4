@@ -85,11 +85,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline: 2px solid 
 .go-emblem svg { position: relative; z-index: 1; width: 100%; overflow: visible; filter: drop-shadow(0 15px 24px rgba(255,107,26,.13)); animation: emblemFloat 6s ease-in-out infinite; transition: filter .3s,transform .3s; }
 .go-emblem:hover svg { filter: drop-shadow(0 18px 32px rgba(255,107,26,.26)); transform: translateY(-3px) scale(1.025); }
 .emblem-halo { position: absolute; inset: 25px 12px 30px; border-radius: 50%; background: radial-gradient(circle,rgba(255,112,32,.2),rgba(255,90,10,.055) 45%,transparent 72%); filter: blur(18px); animation: haloPulse 4.5s ease-in-out infinite; }
-.go-letter { fill: url(#goGradient); font-family: Inter,Arial,sans-serif; font-size: 116px; font-weight: 900; letter-spacing: -.08em; }
-.go-o { fill: rgba(255,107,26,.035); stroke: url(#goGradient); stroke-width: 13; }
-.go-o-inner { fill: none; stroke: rgba(255,184,132,.16); stroke-width: 1; stroke-dasharray: 3 5; }
-.go-format { fill: var(--ink); font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 20px; font-weight: 700; letter-spacing: .035em; }
-.go-spark { fill: none; stroke: var(--orange); stroke-width: 2; stroke-linecap: round; opacity: .6; animation: sparkBlink 3s ease-in-out infinite; }
+.go-g-path { fill: none; stroke: url(#goGradient); stroke-width: 13; stroke-linecap: square; stroke-linejoin: bevel; }
+.go-g-accent { fill: none; stroke: #ffc18b; stroke-width: 3; stroke-linecap: square; opacity: .55; }
+.go-o-shell { fill: rgba(255,107,26,.025); stroke: rgba(255,157,94,.18); stroke-width: 2; stroke-linejoin: bevel; }
+.go-o-segment { fill: none; stroke: url(#goGradient); stroke-width: 12; stroke-linejoin: bevel; stroke-dasharray: 22 5 22 5 22 5 14 5; animation: orbitDash 14s linear infinite; }
+.go-core { fill: url(#coreGradient); stroke: var(--orange); stroke-width: 1.5; opacity: .75; animation: coreBreathe 3.2s ease-in-out infinite; }
+.go-core-dot { fill: #ffd0a8; filter: drop-shadow(0 0 5px #ff6b1a); animation: sparkBlink 3s ease-in-out infinite; }
+.go-circuit { fill: none; stroke: var(--orange); stroke-width: 1.5; opacity: .28; }
 .emblem-caption { position: absolute; bottom: 4px; color: var(--muted); font-size: 10px; letter-spacing: .22em; }
 .telemetry { margin-top: auto; border-top: 1px solid var(--line); }
 .telemetry-row { padding: 13px 0; border-bottom: 1px solid var(--line); }
@@ -470,3 +472,5 @@ button.primary:hover::before { left: 120%; }
 @keyframes haloPulse { 0%,100% { opacity: .6; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes sparkBlink { 0%,100% { opacity: .25; } 50% { opacity: .85; } }
 @keyframes ambientDrift { from { transform: translate3d(-3%,0,0) scale(1); } to { transform: translate3d(7%,5%,0) scale(1.08); } }
+@keyframes orbitDash { to { stroke-dashoffset: -100; } }
+@keyframes coreBreathe { 0%,100% { opacity: .4; } 50% { opacity: .95; } }
