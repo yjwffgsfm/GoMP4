@@ -261,6 +261,34 @@ func isPrivateIP(ip net.IP) bool {
 	return false
 }
 
+// checkRemoteTarget 外部程序（yt-dlp、ffmpeg）会自己发请求，不经过这里按 IP 拨号的守卫，
+// 所以把地址交给它们之前先拦一道，避免被当成内网探测器使用。
+func (a *app) checkRemoteTarget(ctx context.Context, rawURL string) error {
+	if a.allowPrivate {
+		return nil
+	}
+	host := hostOf(rawURL)
+	if host == "" {
+		return errString("地址无效")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if isPrivateIP(ip) {
+			return errPrivateTarget
+		}
+		return nil
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return err
+	}
+	for _, ia := range ips {
+		if isPrivateIP(ia.IP) {
+			return errPrivateTarget
+		}
+	}
+	return nil
+}
+
 // reqOpts 描述一次请求的可调参数。
 type reqOpts struct {
 	Method   string

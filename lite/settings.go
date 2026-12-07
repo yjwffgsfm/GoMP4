@@ -22,6 +22,7 @@ type Settings struct {
 
 type settingsStore struct {
 	mu        sync.RWMutex
+	writeMu   sync.Mutex
 	path      string
 	s         Settings
 	defaultUA string
@@ -131,6 +132,8 @@ func (st *settingsStore) Set(ns Settings) error {
 }
 
 func (st *settingsStore) write(cur Settings) error {
+	st.writeMu.Lock()
+	defer st.writeMu.Unlock()
 	data, err := json.MarshalIndent(cur, "", "  ")
 	if err != nil {
 		return err

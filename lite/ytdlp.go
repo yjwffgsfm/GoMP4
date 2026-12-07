@@ -71,6 +71,9 @@ func (a *app) probeYtdlp(ctx context.Context, rawURL string, opts reqOpts) (*pag
 	if !a.ytdlpAvailable() {
 		return nil, nil, fmt.Errorf("镜像里没有 yt-dlp（重建时启用 WITH_YTDLP=1）")
 	}
+	if err := a.checkRemoteTarget(ctx, rawURL); err != nil {
+		return nil, nil, err
+	}
 	args := append(ytdlpArgs(opts), "--no-playlist", "--no-warnings", "-J", rawURL)
 	cmd := exec.CommandContext(ctx, "yt-dlp", args...)
 	var stderr strings.Builder
@@ -172,6 +175,9 @@ func (a *app) runYtdlp(ctx context.Context, t *Task, req downloadReq) error {
 	}
 	if !a.ffmpegAvailable() {
 		return fmt.Errorf("yt-dlp 合并音视频需要 ffmpeg")
+	}
+	if err := a.checkRemoteTarget(ctx, req.URL); err != nil {
+		return err
 	}
 	opts := req.opts()
 

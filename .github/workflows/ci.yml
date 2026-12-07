@@ -5,6 +5,10 @@ on:
     branches: [master, main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,7 +23,7 @@ jobs:
       - name: 编译检查
         working-directory: lite
         run: |
-          gofmt -l .
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "上面这些文件需要 gofmt"; exit 1; }
           go vet ./...
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/gomp4 .
 

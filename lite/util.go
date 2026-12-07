@@ -243,20 +243,3 @@ func nameFromDisposition(cd string) string {
 	}
 	return ""
 }
-
-func humanBytes(n int64) string {
-	if n <= 0 {
-		return "-"
-	}
-	units := []string{"B", "KB", "MB", "GB", "TB"}
-	f := float64(n)
-	i := 0
-	for f >= 1024 && i < len(units)-1 {
-		f /= 1024
-		i++
-	}
-	if i == 0 {
-		return strconv.FormatInt(n, 10) + " B"
-	}
-	return strconv.FormatFloat(f, 'f', 1, 64) + " " + units[i]
-}

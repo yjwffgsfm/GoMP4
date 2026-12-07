@@ -95,6 +95,10 @@ func (a *app) handleGetFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
+	if !fi.Mode().IsRegular() {
+		writeErr(w, http.StatusNotFound, errString("文件不存在"))
+		return
+	}
 	w.Header().Set("Content-Disposition", contentDisposition(clean))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	http.ServeContent(w, r, clean, fi.ModTime(), f)

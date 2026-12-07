@@ -64,17 +64,19 @@ func (ad *biliAdapter) cookie(userCookie string) string {
 }
 
 func (ad *biliAdapter) apiGet(ctx context.Context, target string, opts reqOpts) ([]byte, error) {
-	o := reqOpts{
-		UA:      opts.UA,
-		Cookie:  ad.cookie(opts.Cookie),
-		Referer: biliReferer,
+	referer := opts.Referer
+	if referer == "" || !strings.Contains(referer, "bilibili") {
+		referer = biliReferer
 	}
-	req := o
-	req.Referer = opts.Referer
-	if req.Referer == "" || !strings.Contains(req.Referer, "bilibili") {
-		req.Referer = biliReferer
+	req := reqOpts{
+		Cookie:   ad.cookie(opts.Cookie),
+		Referer:  referer,
+		UA:       opts.UA,
+		Headers:  opts.Headers,
+		Proxy:    opts.Proxy,
+		MaxBytes: 4 << 20,
 	}
-	resp, body, err := ad.a.fetcher.do(ctx, target, reqOpts{Cookie: o.Cookie, Referer: req.Referer, UA: o.UA, MaxBytes: 4 << 20})
+	resp, body, err := ad.a.fetcher.do(ctx, target, req)
 	if err != nil {
 		return nil, err
 	}

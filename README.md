@@ -15,7 +15,7 @@
 
 ```bash
 mkdir -p gomp4 && cd gomp4
-curl -fsSLO https://raw.githubusercontent.com/yjwffgsfm/GoMP4/master/docker-compose.pull.yml
+curl -fsSLO https://raw.githubusercontent.com/yjwffgsfm/GoMP4/main/docker-compose.pull.yml
 mv docker-compose.pull.yml docker-compose.yml
 mkdir -p config && touch config/app.env     # 可选，需要时再往里写变量
 docker compose up -d
@@ -38,6 +38,7 @@ docker compose up -d --build
 ```
 
 构建参数（可选）：`WITH_FFMPEG=0` 去掉 ffmpeg（镜像约 200MB，只能出 `.ts`）、`WITH_YTDLP=0` 去掉 yt-dlp。
+境外构建如果拉 Alpine 包慢，可以清掉镜像源：`APK_MIRROR= docker compose up -d --build`。
 
 ### 首次启动会建三个目录
 
@@ -150,7 +151,6 @@ curl -s 'http://127.0.0.1:8090/api/dns?name=example.com' | python3 -m json.tool
 | `ALLOW_PRIVATE` | `0` | `1` 才允许访问内网 / 本机地址（防 SSRF） |
 | `PROXY_URL` | 空 | 全局出网代理，`http://` 或 `socks5://` |
 | `DOH_URL` | `doh.pub,alidns` | DoH 列表，逗号分隔；`0` 关闭 |
-| `MAX_BYTES` | `0` | 单文件上限，0 不限 |
 | `WITH_FFMPEG` | `1` | **构建参数**：`0` 则不能转 / 合 MP4 |
 | `WITH_YTDLP` | `1` | **构建参数**：`0` 则不装 yt-dlp（镜像小约 110MB） |
 

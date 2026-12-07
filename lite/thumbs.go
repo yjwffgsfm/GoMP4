@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// thumbSem 限制同时抽帧的数量：批量任务完成时不会一下拉起一堆 ffmpeg。
+var thumbSem = make(chan struct{}, 2)
+
 // thumbsDir 缩略图缓存目录。
 func (a *app) thumbsDir() string {
 	dir := filepath.Join(a.dataDir, "thumbs")
@@ -49,6 +52,8 @@ func (a *app) makeThumbTo(ctx context.Context, outPath, mediaPath string) error 
 
 // thumbForTask 任务级缩略图（任务结束后异步生成）。
 func (a *app) thumbForTask(taskID, mediaPath string) {
+	thumbSem <- struct{}{}
+	defer func() { <-thumbSem }()
 	out := filepath.Join(a.thumbsDir(), taskID+".jpg")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -93,6 +98,8 @@ func (a *app) handleFileThumb(w http.ResponseWriter, r *http.Request) {
 	sum := sha256.Sum256([]byte(name))
 	out := filepath.Join(a.thumbsDir(), fmt.Sprintf("f-%x.jpg", sum[:8]))
 	if fi, err := os.Stat(out); err != nil || fi.Size() == 0 {
+		thumbSem <- struct{}{}
+		defer func() { <-thumbSem }()
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
 		if err := a.makeThumbTo(ctx, out, src); err != nil {

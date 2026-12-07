@@ -18,6 +18,9 @@ import (
 	"time"
 )
 
+// maxHLSSegments 单个任务的分片上限：正常长视频也就几千片，超过这个数多半是异常清单。
+const maxHLSSegments = 20000
+
 type downloadReq struct {
 	URL      string `json:"url"`
 	Kind     string `json:"kind"`
@@ -246,6 +249,9 @@ func (a *app) runHLS(ctx context.Context, t *Task, req downloadReq) error {
 	segs := pl.Segments
 	if len(segs) == 0 {
 		return errors.New("播放列表没有分片")
+	}
+	if len(segs) > maxHLSSegments {
+		return fmt.Errorf("播放列表有 %d 个分片，超过上限 %d", len(segs), maxHLSSegments)
 	}
 	t.setSegTotal(len(segs))
 	if !pl.EndList {
@@ -542,6 +548,9 @@ func (a *app) fetchPlaylist(ctx context.Context, rawURL string, opts reqOpts) (*
 func (a *app) runDASH(ctx context.Context, t *Task, req downloadReq) error {
 	if !a.ffmpegAvailable() {
 		return errors.New("DASH 下载需要容器内安装 ffmpeg（构建时设 WITH_FFMPEG=1）")
+	}
+	if err := a.checkRemoteTarget(ctx, req.URL); err != nil {
+		return err
 	}
 	dir, err := a.downloadDir(req.Subdir)
 	if err != nil {

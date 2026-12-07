@@ -303,6 +303,14 @@ func (m *taskManager) pause(id string) bool {
 
 func (m *taskManager) remove(id string) bool {
 	m.mu.Lock()
+	if t, ok := m.byID[id]; ok {
+		t.mu.Lock()
+		cancel := t.cancel
+		t.mu.Unlock()
+		if cancel != nil {
+			cancel() // 还在跑就先停掉，再删记录
+		}
+	}
 	_, ok := m.byID[id]
 	if ok {
 		delete(m.byID, id)

@@ -38,18 +38,10 @@ func envInt(key string, def int) int {
 	return def
 }
 
-func envInt64(key string, def int64) int64 {
-	if v, err := strconv.ParseInt(os.Getenv(key), 10, 64); err == nil {
-		return v
-	}
-	return def
-}
-
 type app struct {
 	dlDir        string
 	dataDir      string
 	configDir    string
-	maxBytes     int64
 	settings     *settingsStore
 	tasks        *taskManager
 	fetcher      *fetcher
@@ -65,7 +57,6 @@ func main() {
 		dlDir:        envStr("DOWNLOAD_DIR", "/download"),
 		dataDir:      envStr("DATA_DIR", "/data"),
 		configDir:    envStr("CONFIG_DIR", "/config"),
-		maxBytes:     envInt64("MAX_BYTES", 0),
 		basicAuth:    envStr("BASIC_AUTH", ""),
 		allowPrivate: envStr("ALLOW_PRIVATE", "0") == "1",
 	}
@@ -110,7 +101,7 @@ func main() {
 	addr := ":" + envStr("PORT", "8090")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           withLogging(withBasicAuth(a.basicAuth, mux)),
+		Handler:           withLogging(withSecurityHeaders(withBasicAuth(a.basicAuth, mux))),
 		ReadHeaderTimeout: 15 * time.Second,
 	}
 	log.Printf("GoMP4 %s 启动 | 监听 %s | 下载目录 %s | ffmpeg %v | 内网放行 %v | 自动转 MP4 %v | DoH %v",
@@ -140,10 +131,21 @@ func withBasicAuth(creds string, next http.Handler) http.Handler {
 		u, p, ok := r.BasicAuth()
 		if !ok || subtle.ConstantTimeCompare([]byte(u), []byte(user)) != 1 ||
 			subtle.ConstantTimeCompare([]byte(p), []byte(pass)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Basic realm="cat-catch-lite"`)
+			w.Header().Set("WWW-Authenticate", `Basic realm="GoMP4"`)
 			http.Error(w, "需要登录", http.StatusUnauthorized)
 			return
 		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// withSecurityHeaders 关掉 MIME 嗅探与跨站引用，页面只允许同源内嵌（播放器用）。
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -332,6 +334,8 @@ func (a *app) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	// 界面只提交下载参数；域名请求头规则由「请求头」接口单独维护，这里原样保留
+	s.HeaderRules = a.settings.Get().HeaderRules
 	if err := a.settings.Set(s); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
