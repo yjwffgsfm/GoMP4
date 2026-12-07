@@ -312,10 +312,6 @@
           : `<button class="link" data-rmtask="${esc(t.id)}">移除</button>`);
       const detailBtn = (t.err || t.note) ? `<button class="link" data-detail="${esc(t.id)}">详情</button>` : '';
       return `<div class="task">
-        <div class="task-thumb" id="thumb-${esc(t.id)}">
-          <img src="/thumb/${encodeURIComponent(t.id)}.jpg" alt="" loading="lazy"
-               onerror="this.remove();">
-        </div>
         <div class="task-body">
         <div class="task-head">
           <input class="sel" type="checkbox" data-tsel="${esc(t.id)}" ${state.taskSel.has(t.id) ? 'checked' : ''}>
@@ -371,7 +367,7 @@
     state.files = d.files || [];
     const box = $('files');
     if (!state.files.length) { box.innerHTML = '<div class="empty">下载目录是空的</div>'; return; }
-    box.innerHTML = '<table><thead><tr><th class="hide-sm" style="width:88px"></th><th>文件</th><th>大小</th><th class="hide-sm">时间</th><th>操作</th></tr></thead><tbody>' +
+    box.innerHTML = '<table><thead><tr><th>文件</th><th>大小</th><th class="hide-sm">时间</th><th>操作</th></tr></thead><tbody>' +
       state.files.map((f) => {
         const when = new Date(f.mtime * 1000).toLocaleString('zh-CN', { hour12: false });
         const ops = [];
@@ -382,9 +378,7 @@
           if (/\.ts$/i.test(f.name)) ops.push(`<button class="link" data-convert="${esc(f.name)}">转 MP4</button>`);
         }
         ops.push(`<button class="link danger" data-rmfile="${esc(f.name)}">删除</button>`);
-        const thumb = f.part ? '' : `<img class="rowthumb" src="/thumb-file/${encodeURIComponent(f.name)}" alt="" loading="lazy" onerror="this.remove();">`;
         return `<tr>
-          <td class="hide-sm">${thumb}</td>
           <td>${esc(f.name)}${f.part ? ' <span class="kind">未完成</span>' : ''}</td>
           <td class="num">${fmtSize(f.size)}</td>
           <td class="num hide-sm">${esc(when)}</td>

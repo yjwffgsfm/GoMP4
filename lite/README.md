@@ -67,7 +67,7 @@ lite/
 | GET/PUT/DELETE | `/api/header-rules` | 域名请求头的查询 / 新增修改 / 删除 |
 | POST | `/api/parse-curl` | 从浏览器复制的 cURL 里提取请求头 |
 | GET | `/app.css` `/app.js` | 前端静态资源（`/` 返回 index.html） |
-| GET | `/thumb/{任务ID}.jpg` · `/thumb-file/{文件名}` | 任务 / 文件缩略图（ffmpeg 抽帧，缓存于 `data/thumbs`） |
+
 | GET | `/api/dns?name=` | 解析诊断（pin、DoH 候选、最终 IP、来源） |
 | GET | `/api/bili/check?cookie=` | B 站 nav 验证 Cookie |
 

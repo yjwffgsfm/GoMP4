@@ -363,11 +363,6 @@ func (m *taskManager) run(t *Task, fn func(ctx context.Context) error) {
 		t.mu.Lock()
 		t.cancel = nil
 		t.mu.Unlock()
-		if err == nil {
-			if snap := t.snapshot(); snap.Path != "" {
-				go m.app.thumbForTask(t.ID, snap.Path)
-			}
-		}
 		switch {
 		case t.takePaused():
 			t.setState(statePaused)

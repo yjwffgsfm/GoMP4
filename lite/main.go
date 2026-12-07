@@ -92,8 +92,6 @@ func main() {
 	mux.HandleFunc("GET /api/files", a.handleFiles)
 	mux.HandleFunc("DELETE /api/files", a.handleDeleteFile)
 	mux.HandleFunc("GET /files/{name}", a.handleGetFile)
-	mux.HandleFunc("GET /thumb/{name}", a.handleThumb)
-	mux.HandleFunc("GET /thumb-file/{name}", a.handleFileThumb)
 	mux.HandleFunc("GET /api/settings", a.handleGetSettings)
 	mux.HandleFunc("PUT /api/settings", a.handlePutSettings)
 	mux.HandleFunc("/", a.handleStatic)

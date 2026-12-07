@@ -355,20 +355,7 @@ kbd {
   border: 1px solid var(--line); background: var(--card-soft); color: var(--text);
 }
 
-/* ---------- 任务卡片缩略图 ---------- */
+/* ---------- 任务卡片 ---------- */
 .task { display: flex; gap: 12px; align-items: flex-start; }
-.task-thumb {
-  flex: 0 0 112px; width: 112px; height: 63px; border-radius: 9px; overflow: hidden;
-  background: linear-gradient(135deg, var(--card-soft), var(--accent-weak));
-  display: grid; place-items: center; border: 1px solid var(--line);
-}
-.task-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .task-body { flex: 1 1 auto; min-width: 0; }
 .task-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rowthumb {
-  width: 76px; height: 42px; object-fit: cover; border-radius: 6px;
-  background: var(--card-soft); display: block;
-}
-@media (max-width: 560px) {
-  .task-thumb { display: none; }
-}
