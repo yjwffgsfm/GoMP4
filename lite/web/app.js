@@ -54,10 +54,10 @@
 
   // ---------- 标签页 / 主题 ----------
   const PAGE_META = {
-    parse: ['媒体解析', '从链接到媒体文件，只需一步'],
-    tasks: ['下载任务', '实时掌控每一个下载队列与传输进度'],
-    files: ['媒体文件', '你的本地媒体库，随时播放与管理'],
-    settings: ['系统设置', '下载偏好、网络规则与解析工具'],
+    parse: ['解析', '粘贴链接，解析出可下载的媒体', 'INGEST / 01'],
+    tasks: ['任务', '下载队列、实时速度与传输进度', 'QUEUE / 02'],
+    files: ['文件', '本地媒体库，播放、转码与管理', 'LIBRARY / 03'],
+    settings: ['设置', '下载偏好、网络规则与解析工具', 'CONFIG / 04'],
   };
 
   function switchTab(name) {
@@ -71,6 +71,7 @@
     if (meta) {
       $('pageTitle').textContent = meta[0];
       $('pageSub').textContent = meta[1];
+      $('pageKicker').textContent = meta[2];
       document.title = meta[0] + ' · GoMP4';
       document.body.dataset.page = name;
     }
@@ -80,7 +81,7 @@
   function applyTheme(dark) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     $('btnTheme').setAttribute('aria-pressed', String(dark));
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#070b14' : '#f2f5fa';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0a0908' : '#f2efe9';
     try { localStorage.setItem('vdl-theme', dark ? 'dark' : 'light'); } catch (e) {}
   }
 
@@ -117,7 +118,7 @@
       return;
     }
     healthPill.classList.remove('offline');
-    $('healthText').textContent = '所有系统运行正常';
+    $('healthText').textContent = '引擎运行正常';
     $('ver').textContent = 'v' + d.version;
     $('eng').textContent = 'FFMPEG ' + (d.ffmpeg ? 'READY' : 'OFF') + ' · YT-DLP ' + (d.ytdlp ? 'READY' : 'OFF');
     $('disk').textContent = 'DISK FREE · ' + fmtSize(d.diskFree);
