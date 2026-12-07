@@ -81,7 +81,7 @@
   function applyTheme(dark) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     $('btnTheme').setAttribute('aria-pressed', String(dark));
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#202526' : '#e8eeeb';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0a0908' : '#f2efe9';
     try { localStorage.setItem('vdl-theme', dark ? 'dark' : 'light'); } catch (e) {}
   }
 

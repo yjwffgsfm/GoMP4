@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#202526">
+<meta name="theme-color" content="#0a0908">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="GoMP4 — 本地媒体解析与下载工作站">
-<title>GoMP4 · 媒体工作站</title>
+<meta name="description" content="GoMP4 — 本地媒体解析与下载驾驶舱">
+<title>GoMP4 · 媒体驾驶舱</title>
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<div class="backdrop" aria-hidden="true"><span class="backdrop-lines"></span><span class="backdrop-glow"></span></div>
+<div class="backdrop" aria-hidden="true"><span class="backdrop-word">GoMP4</span><span class="backdrop-glow"></span></div>
 
 <header class="topline">
   <div class="identity">
-    <span class="identity-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v10m-4-4 4 4 4-4M5 17v3h14v-3"/></svg></span>
-    <div><b>GoMP4</b><span>本地媒体工作站</span></div>
+    <span class="identity-mark">Go</span>
+    <div><b>GoMP4</b><span>本地媒体下载工具</span></div>
   </div>
-  <div class="topline-center"><span>本地处理</span><i class="header-vent" aria-hidden="true"></i><span id="ver">v-</span></div>
+  <div class="topline-center"><span>本地处理</span><i></i><span id="ver">v-</span></div>
   <div class="topline-actions">
     <div class="health-pill"><i class="pulse"></i><span id="healthText">正在连接</span></div>
     <button class="theme-btn" id="btnTheme" title="切换深色 / 浅色" aria-label="切换主题">
@@ -29,39 +29,11 @@
 
 <div class="cockpit">
   <aside class="context-panel">
-    <div class="context-heading">
-      <div class="context-kicker"><span id="pageKicker">解析模块</span><i></i></div>
-      <h1 id="pageTitle">解析</h1>
-      <p id="pageSub">粘贴链接，解析出可下载的媒体</p>
-    </div>
-
-    <nav class="command-dock" id="mainTabs" aria-label="主导航">
-      <button class="nav-item on" data-nav="parse">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7.1-.1l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></svg>
-        <span class="nav-label">解析</span><span class="nav-arrow">↗</span>
-      </button>
-      <button class="nav-item" data-nav="tasks">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-        <span class="nav-label">任务</span><span class="nav-arrow">↗</span><span class="dot" id="taskBadge" hidden>0</span>
-      </button>
-      <button class="nav-item" data-nav="files">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3ZM3 7V4h7l2 3"/></svg>
-        <span class="nav-label">文件</span><span class="nav-arrow">↗</span>
-      </button>
-      <button class="nav-item" data-nav="settings">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6"/></svg>
-        <span class="nav-label">设置</span><span class="nav-arrow">↗</span>
-      </button>
-    </nav>
-
-    <div class="process-card">
-      <div class="process-head"><span>本地处理链路</span><i class="vent-lines" aria-hidden="true"></i></div>
-      <div class="process-flow"><span>链接</span><i></i><span>解析</span><i></i><span>文件</span></div>
-      <p>媒体与数据都留在本机</p>
-    </div>
+    <div class="context-kicker"><span id="pageKicker">解析模块</span><i></i></div>
+    <h1 id="pageTitle">解析</h1>
+    <p id="pageSub">粘贴链接，解析出可下载的媒体</p>
 
     <div class="telemetry">
-      <div class="telemetry-title"><span>系统状态</span><i class="vent-lines" aria-hidden="true"></i></div>
       <div class="telemetry-row"><span>解析引擎</span><b id="eng">检测中</b></div>
       <div class="telemetry-row"><span>可用空间</span><b id="disk">-</b></div>
     </div>
@@ -183,6 +155,14 @@
     <footer class="system-foot"><span>GoMP4 · 本地媒体处理</span><span>简单 · 快速 · 私密</span></footer>
   </main>
 </div>
+
+<nav class="command-dock" id="mainTabs" aria-label="主导航">
+  <span class="dock-caption">功能<br>切换</span>
+  <button class="nav-item on" data-nav="parse"><span class="nav-label">解析</span><span class="nav-arrow">↗</span></button>
+  <button class="nav-item" data-nav="tasks"><span class="nav-label">任务</span><span class="nav-arrow">↗</span><span class="dot" id="taskBadge" hidden>0</span></button>
+  <button class="nav-item" data-nav="files"><span class="nav-label">文件</span><span class="nav-arrow">↗</span></button>
+  <button class="nav-item" data-nav="settings"><span class="nav-label">设置</span><span class="nav-arrow">↗</span></button>
+</nav>
 
 <!-- ============ 播放器 ============ -->
 <div class="modal" id="player" hidden><div class="box"><div class="bar2"><span id="playerName"></span><button class="link" id="btnClosePlayer">关闭</button></div><video id="video" controls></video></div></div>
