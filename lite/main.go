@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.4.2"
+const appVersion = "1.4.3"
 
 const defaultDoH = "https://doh.pub/dns-query,https://dns.alidns.com/resolve"
 
