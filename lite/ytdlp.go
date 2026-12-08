@@ -17,10 +17,12 @@ import (
 
 // yt-dlp 兜底通道：我们自己的解析覆盖不到的站点（YouTube、X、TikTok…）交给它。
 
-func (a *app) ytdlpAvailable() bool {
+var ytdlpOnce = sync.OnceValue(func() bool {
 	_, err := exec.LookPath("yt-dlp")
 	return err == nil
-}
+})
+
+func (a *app) ytdlpAvailable() bool { return ytdlpOnce() }
 
 type ytdlpMeta struct {
 	Title    string        `json:"title"`

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -62,23 +61,14 @@ func (a *app) handleExtract(w http.ResponseWriter, r *http.Request) {
 		attempts = append(attempts, []string{"-i", src, "-vn", "-c:a", "libmp3lame", "-q:a", "2", dst})
 	}
 
-	var lastErr error
-	for _, extra := range attempts {
-		args := append([]string{"-hide_banner", "-loglevel", "error", "-y"}, extra...)
-		cmd := exec.CommandContext(ctx, "ffmpeg", args...)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		err := cmd.Run()
-		if err == nil {
-			if fi, statErr := os.Stat(dst); statErr == nil && fi.Size() > 1024 {
-				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": filepath.Base(dst), "size": fi.Size()})
-				return
-			}
-			lastErr = errors.New("输出文件为空（可能没有音轨）")
-			continue
-		}
-		lastErr = fmt.Errorf("%v %s", err, strings.TrimSpace(stderr.String()))
-		_ = os.Remove(dst)
+	if err := tryFFmpegVariants(ctx, dst, attempts); err != nil {
+		writeErr(w, http.StatusInternalServerError, fmt.Errorf("提取音频失败：%v", err))
+		return
 	}
-	writeErr(w, http.StatusInternalServerError, fmt.Errorf("提取音频失败：%v", lastErr))
+	fi, statErr := os.Stat(dst)
+	if statErr != nil {
+		writeErr(w, http.StatusInternalServerError, statErr)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": filepath.Base(dst), "size": fi.Size()})
 }

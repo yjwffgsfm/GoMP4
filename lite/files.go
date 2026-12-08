@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -113,26 +114,7 @@ func contentDisposition(name string) string {
 			ascii = append(ascii, '_')
 		}
 	}
-	return `attachment; filename="` + string(ascii) + `"; filename*=UTF-8''` + urlEncode(name)
-}
-
-func urlEncode(s string) string {
-	var b strings.Builder
-	for _, c := range []byte(s) {
-		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-			c == '-' || c == '_' || c == '.' || c == '~' {
-			b.WriteByte(c)
-		} else {
-			b.WriteString("%")
-			b.WriteString(strings.ToUpper(hex2(c)))
-		}
-	}
-	return b.String()
-}
-
-func hex2(b byte) string {
-	const digits = "0123456789abcdef"
-	return string([]byte{digits[b>>4], digits[b&0x0f]})
+	return `attachment; filename="` + string(ascii) + `"; filename*=UTF-8''` + url.PathEscape(name)
 }
 
 type errString string

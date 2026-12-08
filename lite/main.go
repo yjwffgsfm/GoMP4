@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -17,7 +18,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.3.5"
+const appVersion = "1.4.0"
 
 const defaultDoH = "https://doh.pub/dns-query,https://dns.alidns.com/resolve"
 
@@ -47,6 +48,7 @@ type app struct {
 	fetcher      *fetcher
 	basicAuth    string
 	allowPrivate bool
+	directConns  int
 	bili         *biliAdapter
 	doh          *dohResolver
 	hosts        *hostsMap
@@ -70,6 +72,13 @@ func main() {
 	a.hosts = newHostsMap([]string{"/etc/hosts", filepath.Join(a.configDir, "hosts")})
 	a.fetcher = newFetcher(a.allowPrivate, envStr("INSECURE_TLS", "0") == "1", a.settings.Agent(), envStr("PROXY_URL", ""), a.doh, a.hosts)
 	a.bili = &biliAdapter{a: a}
+	a.directConns = envInt("DIRECT_CONNECTIONS", 4)
+	if a.directConns < 1 {
+		a.directConns = 1
+	}
+	if a.directConns > 16 {
+		a.directConns = 16
+	}
 	a.tasks = newTaskManager(a)
 	pruneTempDirs(filepath.Join(a.dataDir, "tmp"), 7*24*time.Hour)
 
@@ -89,6 +98,7 @@ func main() {
 	mux.HandleFunc("GET /api/tasks", a.handleTasks)
 	mux.HandleFunc("POST /api/tasks/{id}/cancel", a.handleCancel)
 	mux.HandleFunc("POST /api/tasks/{id}/pause", a.handlePause)
+	mux.HandleFunc("POST /api/tasks/{id}/resume", a.handleResume)
 	mux.HandleFunc("DELETE /api/tasks/{id}", a.handleDeleteTask)
 	mux.HandleFunc("GET /api/files", a.handleFiles)
 	mux.HandleFunc("DELETE /api/files", a.handleDeleteFile)
@@ -105,9 +115,20 @@ func main() {
 	}
 	log.Printf("GoMP4 %s 启动 | 监听 %s | 下载目录 %s | ffmpeg %v | 内网放行 %v | 自动转 MP4 %v | DoH %v",
 		appVersion, addr, a.dlDir, a.ffmpegAvailable(), a.allowPrivate, a.settings.Get().AutoRemux, a.doh.String())
+	loadStatic() // 启动时就把页面读进内存、算好 ETag/gzip
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(sctx)
+	}()
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("服务异常退出：%v", err)
 	}
+	a.tasks.flush()
 }
 
 // ---- 中间件 ----
@@ -318,6 +339,39 @@ func (a *app) handlePause(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// handleResume 在原任务上接着下：保留任务 ID 与进度，不会另开一条新任务。
+func (a *app) handleResume(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Cookie    string `json:"cookie"`
+		UserAgent string `json:"userAgent"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	t, err := a.tasks.begin(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cookie := normalizeCookie(body.Cookie)
+	if cookie == "" {
+		cookie = normalizeCookie(a.settings.Get().DefaultCookie)
+	}
+	snap := t.snapshot()
+	name := snap.ReqName
+	if name == "" {
+		// 1.3.6 之前的任务没存原始名字，用当前名字去掉扩展名兜底
+		name = strings.TrimSuffix(snap.Name, filepath.Ext(snap.Name))
+	}
+	a.runTask(t, downloadReq{
+		URL: snap.URL, Kind: snap.Kind, Variant: snap.Variant, Name: name,
+		Cookie: cookie, UA: body.UserAgent, Referer: snap.Referer, Headers: snap.HeadersRaw,
+		Proxy: snap.Proxy, Subdir: snap.Subdir, Format: snap.Format, AudioURL: snap.AudioURL,
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": snap.ID})
+}
+
 func (a *app) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !a.tasks.remove(id) {
@@ -369,43 +423,4 @@ func (a *app) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": a.settings.Get()})
-}
-
-func (a *app) handleStatic(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimPrefix(r.URL.Path, "/")
-	if name == "" {
-		name = "index.html"
-	}
-	var ctype string
-	switch name {
-	case "index.html":
-		ctype = "text/html; charset=utf-8"
-	case "app.css":
-		ctype = "text/css; charset=utf-8"
-	case "app.js":
-		ctype = "application/javascript; charset=utf-8"
-	case "favicon.ico":
-		w.WriteHeader(http.StatusNoContent)
-		return
-	default:
-		http.NotFound(w, r)
-		return
-	}
-	data, err := webFS.ReadFile("web/" + name)
-	if err != nil {
-		http.Error(w, "页面缺失", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", ctype)
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(data)
-}
-
-// diskFree 返回目录所在文件系统可用字节数。
-func diskFree(dir string) int64 {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(dir, &st); err != nil {
-		return 0
-	}
-	return int64(st.Bavail) * int64(st.Bsize)
 }

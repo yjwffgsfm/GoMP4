@@ -17,14 +17,18 @@ lite/
 ├── sites.go            B 站适配（view/playurl、分P、清晰度、buvid3）
 ├── bilicheck.go        B 站 nav 接口验证 Cookie（/api/bili/check）
 ├── playlist.go         m3u8（master/media、KEY、BYTERANGE、MAP）与 mpd 轻量解析
-├── download.go         直链（Range 续传）、HLS（并发+AES+拼接）、DASH（ffmpeg）、手动转 MP4
+├── download.go         直链（Range 续传 + 多连接）、HLS（并发+AES+拼接）、DASH（ffmpeg）、手动转 MP4
+├── direct_parallel.go  直链多连接分块下载（8MiB 块、分块续传、失败回退单流）
 ├── mux.go              音视频分离流的合并（B 站）
 ├── ytdlp.go            yt-dlp 兜底：解析格式、下载、进度解析、失败清场
 ├── audio.go            提取音轨（/api/extract）
-├── tasks.go            任务状态机（含暂停）、持久化
+├── tasks.go            任务状态机（含暂停）、去抖持久化
 ├── files.go            下载目录列表 / 删除 / 发送（中文名走 filename*）
-├── settings.go         /config/settings.json（含 headerRules、deleteSegments）
+├── settings.go         /config/settings.json（不可变快照 + atomic.Pointer）
+├── static.go           内嵌页面：启动预读、ETag/304、gzip
 ├── dns.go              /api/dns 诊断
+├── diskfree_unix.go    Linux 容器：statfs 查可用空间
+├── diskfree_windows.go Windows 本机开发/测试用
 ├── util.go             文件名清洗、Cookie 规范化、Header 解析、临时目录键与清理
 └── web/                前端（go:embed，无框架、无外链）
     ├── index.html      页面结构（四个标签页）
@@ -43,12 +47,22 @@ lite/
 
 ## 下载实现要点
 
-- **直链**：写 `.part`，恢复用 `Range`；完成改名。
+- **直链**：写 `.part`，恢复用 `Range`；完成改名。文件 ≥ 8MiB 且服务器支持 `Range` 时走
+  `direct_parallel.go`：8MiB 分块、分块落 `data/tmp/direct-<id>/`、按块续传，拼完校验长度再改名；
+  服务器中途回 `200` 就清分块、回退单流。连接数由 `DIRECT_CONNECTIONS`（默认 4，1–16）控制。
 - **HLS**：临时目录按「地址+档位」哈希（`data/tmp/h…`），已完成分片跳过；AES-128 标准库解密（IV 缺省取媒体序号、去 PKCS#7 填充）；fMP4 直接拼 `.mp4`，TS 拼好后按设置转封装。
 - **暂停 / 取消**：都是取消当前请求，收尾时把任务标成 `paused` / `canceled`；分片保留，所以「继续」能接上。
-- **合并**：B 站分离流下两条后 `ffmpeg -c copy` 合并；DASH 交 ffmpeg 拉取。
+- **合并**：B 站分离流下两条后 `ffmpeg -c copy` 合并；DASH 交 ffmpeg 拉取。ffmpeg 统一走 `runFFmpeg` / `tryFFmpegVariants`。
 - **yt-dlp 通道**：`-J` 取格式列表；下载时读 stdout/stderr 的 `[download] x% of …` 与 `(frag n/N)` 更新进度；取消后按 `base.*` 清理 `.part/.ytdl` 残留。
 - **清理**：HLS 成功才删临时目录（可关）；启动时清 7 天以上没动过的临时目录。
+- **持久化**：任务状态变化 200ms 去抖合并落盘（不再丢写），收到 SIGTERM 先 flush 再退出。
+
+## 性能相关
+
+- 设置读取是「不可变快照 + 原子指针」，`Get()` 零锁零分配；写入整份替换。
+- 静态资源启动时预读进内存、算 ETag、预压 gzip；`If-None-Match` 命中直接 304。
+- 候选探测并发 12；内嵌 iframe 并行抓取。
+- 基准数据与复现方式见 [`../docs/perf.md`](../docs/perf.md)；本地跑 `scripts/bench.sh`。
 
 ## 接口
 
@@ -59,7 +73,7 @@ lite/
 | POST | `/api/probe/expand` | 展开 m3u8 档位 |
 | POST | `/api/download` | `{url,kind,variant?,name?,audioUrl?,format?,referer?,cookie?,headers?,proxy?,subdir?}` |
 | GET | `/api/tasks` | 任务列表（含 headers/proxy/subdir/format，便于「继续」） |
-| POST | `/api/tasks/{id}/pause` · `/cancel` · `DELETE /api/tasks/{id}` | 暂停 / 取消 / 删记录 |
+| POST | `/api/tasks/{id}/pause` · `/resume` · `/cancel` · `DELETE /api/tasks/{id}` | 暂停 / 在原任务上继续 / 取消 / 删记录 |
 | POST | `/api/convert` | `{name}`：`.ts` → `.mp4` |
 | POST | `/api/extract` | `{name,format?}`：提取音轨（m4a / mp3） |
 | GET | `/api/files` · `DELETE /api/files?name=` · `GET /files/{name}` | 列 / 删 / 下载（支持 Range） |
@@ -77,6 +91,18 @@ docker compose up -d --build                      # ffmpeg + yt-dlp，镜像约 
 WITH_YTDLP=0 docker compose up -d --build          # 去掉 yt-dlp，小约 110MB
 WITH_FFMPEG=0 WITH_YTDLP=0 docker compose up -d --build   # 最小，但只能出 .ts
 ```
+
+## 测试与基准
+
+```bash
+go vet ./...
+go test ./...                 # 33 个用例，全部走 httptest 本地服务，不访问外网
+go test -race ./...           # 需要 cgo；CI（ubuntu）上跑
+go test -run '^$' -bench . -benchmem -benchtime=100ms
+```
+
+测试覆盖解析、下载（直链续传 / 多连接 / HLS+AES）、状态机、设置与静态资源；基准明细见
+[`../docs/perf.md`](../docs/perf.md)。
 
 ffmpeg 只做转封装 / 合并 / 提取音频；yt-dlp 只做兜底解析与下载。
 

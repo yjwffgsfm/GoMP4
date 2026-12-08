@@ -78,6 +78,7 @@ func (a *app) handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	t := newTask(a.tasks.newID(), req.URL, kind)
+	t.ReqName = strings.TrimSpace(req.Name)
 	t.Variant = req.Variant
 	t.Referer = req.Referer
 	t.HeadersRaw = req.Headers
@@ -86,8 +87,13 @@ func (a *app) handleDownload(w http.ResponseWriter, r *http.Request) {
 	t.Format = req.Format
 	t.AudioURL = req.AudioURL
 	a.tasks.add(t)
+	a.runTask(t, req)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": t.ID})
+}
 
-	switch kind {
+// runTask 按任务类型启动下载；新建任务与「继续」共用同一套分发。
+func (a *app) runTask(t *Task, req downloadReq) {
+	switch t.Kind {
 	case "hls":
 		a.tasks.run(t, func(ctx context.Context) error { return a.runHLS(ctx, t, req) })
 	case "dash":
@@ -99,7 +105,6 @@ func (a *app) handleDownload(w http.ResponseWriter, r *http.Request) {
 	default:
 		a.tasks.run(t, func(ctx context.Context) error { return a.runDirect(ctx, t, req) })
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": t.ID})
 }
 
 // ---- 直链下载（Range 续传）----
@@ -137,6 +142,13 @@ func (a *app) runDirect(ctx context.Context, t *Task, req downloadReq) error {
 	var offset int64
 	if fi, err := os.Stat(part); err == nil && fi.Size() > 0 {
 		offset = fi.Size()
+	}
+	t.setName(name)
+	// 服务器支持 Range 且文件够大时，用多连接并行拉；否则走下面的单流。
+	if offset == 0 {
+		if handled, perr := a.directParallel(ctx, t, req, opts, name, dir, part); handled {
+			return perr
+		}
 	}
 	hdr := opts
 	if offset > 0 {
@@ -356,7 +368,7 @@ func (a *app) runHLS(ctx context.Context, t *Task, req downloadReq) error {
 		defer f.Close()
 
 		if key == nil {
-			_, err = io.Copy(&taskWriter{t: t, w: f}, resp.Body)
+			_, err = copyBuffered(&taskWriter{t: t, w: f}, resp.Body)
 			return err
 		}
 		raw, err := io.ReadAll(resp.Body)
@@ -577,7 +589,7 @@ func (a *app) runDASH(ctx context.Context, t *Task, req downloadReq) error {
 	out := filepath.Join(dir, a.uniqueName(dir, base+".mp4"))
 	t.setName(filepath.Base(out))
 
-	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
+	args := []string{}
 	hdr := ""
 	if req.Referer != "" {
 		hdr += "Referer: " + req.Referer + "\r\n"
@@ -599,11 +611,8 @@ func (a *app) runDASH(ctx context.Context, t *Task, req downloadReq) error {
 	}
 	args = append(args, "-i", req.URL, "-c", "copy", out)
 
-	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("ffmpeg 失败：%v %s", err, strings.TrimSpace(stderr.String()))
+	if err := runFFmpeg(ctx, args...); err != nil {
+		return fmt.Errorf("ffmpeg 失败：%v", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -618,20 +627,23 @@ func (a *app) runDASH(ctx context.Context, t *Task, req downloadReq) error {
 	return nil
 }
 
-// remuxToMP4 把 TS 无损封装成 MP4；带 AAC 时先转 ADTS 头，失败则退回更朴素的 copy。
-func (a *app) remuxToMP4(ctx context.Context, src, dst string) error {
-	attempts := [][]string{
-		{"-i", src, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", dst},
-		{"-i", src, "-c", "copy", "-movflags", "+faststart", dst},
-		{"-i", src, "-c", "copy", dst},
+// runFFmpeg 跑一条 ffmpeg 命令；失败时把 stderr 尾部带上，方便定位。
+func runFFmpeg(ctx context.Context, args ...string) error {
+	full := append([]string{"-hide_banner", "-loglevel", "error", "-y"}, args...)
+	cmd := exec.CommandContext(ctx, "ffmpeg", full...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%v %s", err, strings.TrimSpace(stderr.String()))
 	}
+	return nil
+}
+
+// tryFFmpegVariants 依次尝试多套参数；输出文件小于 1KB 视为失败。
+func tryFFmpegVariants(ctx context.Context, dst string, variants [][]string) error {
 	var lastErr error
-	for _, extra := range attempts {
-		args := append([]string{"-hide_banner", "-loglevel", "error", "-y"}, extra...)
-		cmd := exec.CommandContext(ctx, "ffmpeg", args...)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		err := cmd.Run()
+	for _, args := range variants {
+		err := runFFmpeg(ctx, args...)
 		if err == nil {
 			if fi, statErr := os.Stat(dst); statErr == nil && fi.Size() > 1024 {
 				return nil
@@ -639,16 +651,28 @@ func (a *app) remuxToMP4(ctx context.Context, src, dst string) error {
 			lastErr = errors.New("输出文件为空")
 			continue
 		}
-		lastErr = fmt.Errorf("%v %s", err, strings.TrimSpace(stderr.String()))
+		lastErr = err
 		_ = os.Remove(dst)
 	}
 	return lastErr
 }
 
-func (a *app) ffmpegAvailable() bool {
+// remuxToMP4 把 TS 无损封装成 MP4；带 AAC 时先转 ADTS 头，失败则退回更朴素的 copy。
+func (a *app) remuxToMP4(ctx context.Context, src, dst string) error {
+	return tryFFmpegVariants(ctx, dst, [][]string{
+		{"-i", src, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", dst},
+		{"-i", src, "-c", "copy", "-movflags", "+faststart", dst},
+		{"-i", src, "-c", "copy", dst},
+	})
+}
+
+// ffmpegAvailable 只查一次 PATH：进程内 PATH 不会变，健康检查与每个任务都调它。
+var ffmpegOnce = sync.OnceValue(func() bool {
 	_, err := exec.LookPath("ffmpeg")
 	return err == nil
-}
+})
+
+func (a *app) ffmpegAvailable() bool { return ffmpegOnce() }
 
 // handleConvert 把下载目录里已有的 .ts 手动转成 .mp4。
 func (a *app) handleConvert(w http.ResponseWriter, r *http.Request) {

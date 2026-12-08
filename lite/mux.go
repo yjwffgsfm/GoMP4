@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -59,13 +57,9 @@ func (a *app) runMux(ctx context.Context, t *Task, req downloadReq) error {
 	}
 
 	out := filepath.Join(dir, a.uniqueName(dir, base+".mp4"))
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-		"-i", vPath, "-i", aPath, "-c", "copy", "-movflags", "+faststart", out)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := runFFmpeg(ctx, "-i", vPath, "-i", aPath, "-c", "copy", "-movflags", "+faststart", out); err != nil {
 		_ = os.Remove(out)
-		return fmt.Errorf("合并失败：%v %s", err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("合并失败：%v", err)
 	}
 	t.setPath(out)
 	if fi, err := os.Stat(out); err == nil {
@@ -96,7 +90,7 @@ func (a *app) fetchToFile(ctx context.Context, t *Task, rawURL, dst string, opts
 		t.Total += resp.ContentLength
 		t.mu.Unlock()
 	}
-	n, copyErr := io.Copy(&taskWriter{t: t, w: f}, resp.Body)
+	n, copyErr := copyBuffered(&taskWriter{t: t, w: f}, resp.Body)
 	syncErr := f.Sync()
 	closeErr := f.Close()
 	if copyErr != nil {

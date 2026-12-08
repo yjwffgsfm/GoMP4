@@ -19,6 +19,9 @@ const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 
 var errPrivateTarget = errors.New("目标地址指向内网/本机，已拒绝（需要时设 ALLOW_PRIVATE=1）")
 
+// outboundDialer 全局复用；每次拨号都新建一个 Dialer 没必要，还会丢掉复用信息。
+var outboundDialer = &net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}
+
 // fetcher 是所有出网的唯一出口：限制协议、做 SSRF 检查、注入 UA/Cookie/Referer/自定义头。
 // 代理按任务可选，所以这里按代理串缓存多套客户端。
 type fetcher struct {
@@ -79,8 +82,8 @@ func (f *fetcher) transportFor(proxyMode string) (*http.Transport, error) {
 	tr := &http.Transport{
 		Proxy:               proxyFn,
 		DialContext:         dialGuarded(guardPrivate, f.doh, f.hosts),
-		MaxIdleConns:        64,
-		MaxIdleConnsPerHost: 16,
+		MaxIdleConns:        256,
+		MaxIdleConnsPerHost: 32,
 		IdleConnTimeout:     60 * time.Second,
 		TLSHandshakeTimeout: 15 * time.Second,
 		TLSClientConfig: &tls.Config{
@@ -153,7 +156,7 @@ func dialGuarded(allowPrivate bool, doh *dohResolver, hosts *hostsMap) func(cont
 
 		dialList := func(ips []net.IP) (net.Conn, []string) {
 			var errs []string
-			d := &net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}
+			d := outboundDialer
 			ordered := make([]net.IP, 0, len(ips))
 			for _, ip := range ips {
 				if ip.To4() != nil {
@@ -176,6 +179,18 @@ func dialGuarded(allowPrivate bool, doh *dohResolver, hosts *hostsMap) func(cont
 		}
 
 		var errs []string
+
+		// 地址本来就是 IP 时不用查 DNS，直接拨。
+		if ip := net.ParseIP(host); ip != nil {
+			if err := checkPrivate([]net.IP{ip}); err != nil {
+				return nil, err
+			}
+			if c, e := dialList([]net.IP{ip}); c != nil {
+				return c, nil
+			} else {
+				return nil, fmt.Errorf("连不上 %s（%s）", host, strings.Join(e, "；"))
+			}
+		}
 
 		if pinned := hosts.lookup(host); len(pinned) > 0 {
 			if err := checkPrivate(pinned); err != nil {

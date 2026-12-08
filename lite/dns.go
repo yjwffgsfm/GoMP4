@@ -18,7 +18,7 @@ func (a *app) handleDNS(w http.ResponseWriter, r *http.Request) {
 	cands := a.doh.lookup(r.Context(), host)
 
 	// 实际会用哪个 IP：pin 优先，其次才是 DoH 校验出来的
-	working := net.IP(nil)
+	var working net.IP
 	source := ""
 	if len(pinned) > 0 {
 		working = pinned[0]
@@ -27,16 +27,26 @@ func (a *app) handleDNS(w http.ResponseWriter, r *http.Request) {
 		working = ip
 		source = "DoH"
 	}
+	workingStr := ""
+	if working != nil {
+		workingStr = working.String()
+	}
+	poisoned := 0
+	for _, ip := range cands {
+		if poisonedIP(ip) {
+			poisoned++
+		}
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
 		"name":     host,
 		"pinned":   ipStrings(pinned),
 		"doh":      ipStrings(cands),
-		"working":  ipString(working),
+		"working":  workingStr,
 		"source":   source,
 		"dohUrls":  a.doh.String(),
-		"poisoned": poisonedCount(cands),
+		"poisoned": poisoned,
 	})
 }
 
@@ -46,21 +56,4 @@ func ipStrings(ips []net.IP) []string {
 		out = append(out, ip.String())
 	}
 	return out
-}
-
-func ipString(ip net.IP) string {
-	if ip == nil {
-		return ""
-	}
-	return ip.String()
-}
-
-func poisonedCount(ips []net.IP) int {
-	n := 0
-	for _, ip := range ips {
-		if poisonedIP(ip) {
-			n++
-		}
-	}
-	return n
 }

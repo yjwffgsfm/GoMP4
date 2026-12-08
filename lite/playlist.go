@@ -106,6 +106,20 @@ func parseM3U8(data []byte, baseURL string) (*hlsPlaylist, error) {
 		if ref == "" {
 			return ""
 		}
+		// 绝对地址占绝大多数：直接返回，省掉每行一次 url.Parse。
+		if isPlainAbsURL(ref) {
+			return ref
+		}
+		// 同目录的纯相对名（seg001.ts）也走拼接快路径；带 .. / ./ / ? / # 的仍交给标准库清洗。
+		if isSimpleRelPath(ref) {
+			dir := base.Path
+			if i := strings.LastIndexByte(dir, '/'); i >= 0 {
+				dir = dir[:i+1]
+			} else {
+				dir = "/"
+			}
+			return base.Scheme + "://" + base.Host + dir + ref
+		}
 		r, err := url.Parse(ref)
 		if err != nil {
 			return ""
@@ -115,7 +129,6 @@ func parseM3U8(data []byte, baseURL string) (*hlsPlaylist, error) {
 
 	pl := &hlsPlaylist{}
 	text := strings.ReplaceAll(string(data), "\r\n", "\n")
-	lines := strings.Split(text, "\n")
 
 	var pendVariant hlsVariant
 	hasVariant := false
@@ -125,7 +138,13 @@ func parseM3U8(data []byte, baseURL string) (*hlsPlaylist, error) {
 	var lastRangeEnd int64
 	seq := 0
 
-	for _, raw := range lines {
+	for len(text) > 0 {
+		var raw string
+		if i := strings.IndexByte(text, '\n'); i >= 0 {
+			raw, text = text[:i], text[i+1:]
+		} else {
+			raw, text = text, ""
+		}
 		line := strings.TrimSpace(raw)
 		if line == "" {
 			continue

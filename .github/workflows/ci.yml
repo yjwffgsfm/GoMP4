@@ -27,6 +27,14 @@ jobs:
           go vet ./...
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/gomp4 .
 
+      - name: 单元测试（含竞态检测）
+        working-directory: lite
+        run: go test ./... -race -count=1
+
+      - name: 基准冒烟（只跑不设门槛）
+        working-directory: lite
+        run: go test -run '^$' -bench 'UnpackPacker|SanitizeName|StaticAppJS' -benchmem -benchtime=50ms
+
       - name: 前端脚本语法检查
         run: node --check lite/web/app.js
 

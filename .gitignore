@@ -8,3 +8,6 @@
 /build/
 /lite/gomp4
 *.exe
+
+# 本地备份（重构前快照）
+/lite/.bak-*/

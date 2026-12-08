@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // normalizeCookie 把用户粘进来的 Cookie 整理成合法形式：
@@ -136,6 +137,39 @@ func resolveURL(base, ref string) string {
 	return abs.String()
 }
 
+// isPlainAbsURL 判断一个地址是不是「已经是干净的绝对 http(s) 地址」，
+// 是的话解析播放列表时可以直接用，不必再走 url.Parse。
+func isPlainAbsURL(s string) bool {
+	if !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "https://") {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c <= ' ', c == '"', c == '\'', c == '<', c == '>', c == '\\', c == '`':
+			return false
+		}
+	}
+	return true
+}
+
+// isSimpleRelPath 判断是不是「同目录文件名」：无 scheme、无 //、无 ..、无 ?#。
+// 这类地址可以直接拼到 base 目录后面，省掉 url.Parse + ResolveReference。
+func isSimpleRelPath(s string) bool {
+	if s == "" || s[0] == '/' || s[0] == '.' {
+		return false
+	}
+	if strings.ContainsAny(s, "?#") || strings.Contains(s, "..") || strings.Contains(s, "//") {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c <= ' ', c == ':', c == '"', c == '\'', c == '<', c == '>', c == '\\', c == '`':
+			return false
+		}
+	}
+	return true
+}
+
 func stripFragment(s string) string {
 	if i := strings.IndexByte(s, '#'); i >= 0 {
 		return s[:i]
@@ -159,17 +193,21 @@ func nameFromURL(raw string) string {
 	return base
 }
 
-var badNameChars = map[rune]bool{
-	'/': true, '\\': true, ':': true, '*': true, '?': true, '"': true,
-	'<': true, '>': true, '|': true, '\x00': true,
+func badNameRune(r rune) bool {
+	switch r {
+	case '/', '\\', ':', '*', '?', '"', '<', '>', '|', 0:
+		return true
+	}
+	return false
 }
 
-// sanitizeName 去掉非法字符、控制字符，限长 150。
+// sanitizeName 去掉非法字符、控制字符，限长 140 字且 UTF-8 字节数不超 200（含扩展名）。
 func sanitizeName(name string) string {
 	name = strings.TrimSpace(name)
 	var b strings.Builder
+	b.Grow(len(name))
 	for _, r := range name {
-		if badNameChars[r] || unicode.IsControl(r) {
+		if badNameRune(r) || unicode.IsControl(r) {
 			b.WriteRune('_')
 			continue
 		}
@@ -180,18 +218,28 @@ func sanitizeName(name string) string {
 	if out == "" {
 		out = "media-" + time.Now().Format("20060102-150405")
 	}
-	// 文件名限制：字符数别太夸张，同时保证 UTF-8 字节数不超 200
-	// （ext4 单文件名上限 255 字节，中文一个字 3 字节）
+	// 文件名限制：ext4 单文件名上限 255 字节，中文一个字 3 字节，这里留余量到 200。
 	ext := path.Ext(out)
 	stem := strings.TrimSuffix(out, ext)
-	rs := []rune(stem)
-	if len(rs) > 140 {
-		rs = rs[:140]
+	var sb strings.Builder
+	sb.Grow(len(stem))
+	runes, size := 0, len(ext)
+	for _, r := range stem {
+		if runes >= 140 {
+			break
+		}
+		w := utf8.RuneLen(r)
+		if w < 0 {
+			w = 1
+		}
+		if size+w > 200 {
+			break
+		}
+		sb.WriteRune(r)
+		runes++
+		size += w
 	}
-	for len([]byte(string(rs)+ext)) > 200 && len(rs) > 8 {
-		rs = rs[:len(rs)-1]
-	}
-	out = strings.TrimSpace(string(rs)) + ext
+	out = strings.TrimSpace(sb.String()) + ext
 	if out == "" || out == ext {
 		out = "media-" + time.Now().Format("20060102-150405") + ext
 	}

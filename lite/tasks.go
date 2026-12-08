@@ -24,6 +24,7 @@ const (
 type Task struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
+	ReqName    string `json:"reqName,omitempty"`
 	URL        string `json:"url"`
 	Kind       string `json:"kind"`
 	Variant    string `json:"variant"`
@@ -149,7 +150,7 @@ func (t *Task) snapshot() Task {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return Task{
-		ID: t.ID, Name: t.Name, URL: t.URL, Kind: t.Kind, State: t.State,
+		ID: t.ID, Name: t.Name, ReqName: t.ReqName, URL: t.URL, Kind: t.Kind, State: t.State,
 		Variant: t.Variant, Referer: t.Referer,
 		HeadersRaw: t.HeadersRaw, Proxy: t.Proxy, Subdir: t.Subdir, Format: t.Format, AudioURL: t.AudioURL,
 		Done: t.Done, Total: t.Total, SegDone: t.SegDone, SegTotal: t.SegTotal,
@@ -165,7 +166,7 @@ type taskManager struct {
 	order    []string
 	savePath string
 	seq      int
-	saving   bool
+	saveCh   chan struct{}
 }
 
 func newTaskManager(a *app) *taskManager {
@@ -173,8 +174,10 @@ func newTaskManager(a *app) *taskManager {
 		app:      a,
 		byID:     map[string]*Task{},
 		savePath: filepath.Join(a.dataDir, "tasks.json"),
+		saveCh:   make(chan struct{}, 1),
 	}
 	m.load()
+	go m.saveLoop()
 	return m
 }
 
@@ -204,13 +207,39 @@ func (m *taskManager) load() {
 	}
 }
 
+// save 只是敲一下门：200ms 内的连续状态变化合并成一次落盘，
+// 不再因为「上一次还没写完」把新状态丢掉。
 func (m *taskManager) save() {
-	m.mu.Lock()
-	if m.saving {
-		m.mu.Unlock()
-		return
+	select {
+	case m.saveCh <- struct{}{}:
+	default:
 	}
-	m.saving = true
+}
+
+func (m *taskManager) saveLoop() {
+	for range m.saveCh {
+		deadline := time.Now().Add(200 * time.Millisecond)
+	outer:
+		for {
+			d := time.Until(deadline)
+			if d <= 0 {
+				break
+			}
+			t := time.NewTimer(d)
+			select {
+			case <-m.saveCh:
+				t.Stop()
+				deadline = time.Now().Add(200 * time.Millisecond)
+			case <-t.C:
+				break outer
+			}
+		}
+		m.flush()
+	}
+}
+
+func (m *taskManager) flush() {
+	m.mu.Lock()
 	list := make([]Task, 0, len(m.order))
 	for _, id := range m.order {
 		if t, ok := m.byID[id]; ok {
@@ -221,15 +250,14 @@ func (m *taskManager) save() {
 	m.mu.Unlock()
 
 	data, err := json.MarshalIndent(list, "", "  ")
-	if err == nil {
-		tmp := path + ".tmp"
-		if os.WriteFile(tmp, data, 0o644) == nil {
-			_ = os.Rename(tmp, path)
-		}
+	if err != nil {
+		return
 	}
-	m.mu.Lock()
-	m.saving = false
-	m.mu.Unlock()
+	tmp := path + ".tmp"
+	if os.WriteFile(tmp, data, 0o644) != nil {
+		return
+	}
+	_ = os.Rename(tmp, path)
 }
 
 func (m *taskManager) newID() string {
@@ -300,6 +328,32 @@ func (m *taskManager) pause(id string) bool {
 	t.markPaused()
 	cancel()
 	return true
+}
+
+// begin 在原任务上重新开始：只有已经停下来的任务能续，返回时状态已置为排队。
+func (m *taskManager) begin(id string) (*Task, error) {
+	m.mu.Lock()
+	t, ok := m.byID[id]
+	m.mu.Unlock()
+	if !ok {
+		return nil, errString("任务不存在")
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch t.State {
+	case statePaused, stateFailed, stateInterrupted, stateCanceled:
+	default:
+		return nil, errString("任务正在运行，不能重复开始")
+	}
+	if t.cancel != nil {
+		return nil, errString("任务正在收尾，请稍后再试")
+	}
+	t.State = stateQueued
+	t.Err = ""
+	t.Note = ""
+	t.Speed = 0
+	t.FinishedAt = 0
+	return t, nil
 }
 
 func (m *taskManager) remove(id string) bool {

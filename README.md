@@ -3,7 +3,7 @@
 网页版视频下载器：**粘贴网址 → 解析出媒体地址 → 点下载 → 服务器把文件拼好**。
 容器里没有浏览器，只有一个 Go 单二进制 + `ffmpeg` + `yt-dlp`，镜像约 310MB，常驻内存约 20MB。
 
-支持：直链、HLS（m3u8，含 AES-128 / fMP4）、DASH、B 站（分开的音视频流自动合并）、yt-dlp 覆盖的上千站点；
+支持：直链（多连接分段，默认 4 路）、HLS（m3u8，含 AES-128 / fMP4）、DASH、B 站（分开的音视频流自动合并）、yt-dlp 覆盖的上千站点；
 页面里被 JS 混淆的播放地址会自动还原。下载支持并发分片、暂停 / 继续、断点续传、TS→MP4 无损转封装、
 提取音频。
 
@@ -26,7 +26,7 @@ docker compose up -d
 想固定版本，把 compose 里的 `:latest` 换成具体 tag：
 
 ```yaml
-image: ghcr.io/yjwffgsfm/gomp4:v1.3.5
+image: ghcr.io/yjwffgsfm/gomp4:v1.4.0
 ```
 
 ### 方式 B：clone 下来自己构建
@@ -65,7 +65,7 @@ docker compose up -d --build
 ### 任务
 
 筛选（全部 / 进行中 / 已完成 / 失败）+ 分页 + 全选批量操作。
-下载中可**暂停**，暂停 / 失败 / 中断都能**继续**（已下好的分片会跳过）。
+下载中可**暂停**，暂停 / 失败 / 中断都能**继续**：继续是在原任务上接着下，任务 ID 和进度都不变，已下好的分片会跳过。
 卡片显示状态、进度、速度与剩余时间，文件名过长会省略，悬停看全名；有报错的点「详情」看完整日志并可复制。
 
 ### 文件
@@ -147,6 +147,7 @@ curl -s 'http://127.0.0.1:8090/api/dns?name=example.com' | python3 -m json.tool
 | --- | --- | --- |
 | `PORT` | `8090` | 容器内监听端口（改它要同时改 compose 的端口映射） |
 | `CONCURRENCY` | `8` | 分片并发（1–32） |
+| `DIRECT_CONNECTIONS` | `4` | 直链多连接分段数（1–16；1 = 单连接） |
 | `BASIC_AUTH` | 空 | `用户名:密码`，填了整站要登录 |
 | `ALLOW_PRIVATE` | `0` | `1` 才允许访问内网 / 本机地址（防 SSRF） |
 | `PROXY_URL` | 空 | 全局出网代理，`http://` 或 `socks5://` |
@@ -213,8 +214,18 @@ GoMP4/
 ```bash
 cd lite
 go vet ./...
+go test ./...            # 单元/回归测试（不连外网）
 CGO_ENABLED=0 go build -o /tmp/gomp4 .
 node --check web/app.js
 ```
+
+性能基准与代码量：
+
+```bash
+scripts/bench.sh         # vet + 测试 + 全部 benchmark（直接打印）
+scripts/loc.sh           # 产品代码行数（非注释，不含测试）
+```
+
+实测数据与优化说明见 [`docs/perf.md`](docs/perf.md)。
 
 技术细节（出网策略、下载实现、接口列表）见 [`lite/README.md`](lite/README.md)。

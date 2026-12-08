@@ -277,10 +277,14 @@
   // ---------- 任务 ----------
   const stateText = { queued: '排队', running: '下载中', paused: '已暂停', done: '完成', failed: '失败', canceled: '已取消', interrupted: '已中断' };
   const stateGroup = (s) => (s === 'running' || s === 'queued') ? 'active' : (s === 'done' ? 'done' : 'failed');
+  let tabSig = '';
 
   function renderTaskTabs() {
     const counts = { all: state.tasks.length, active: 0, done: 0, failed: 0 };
     state.tasks.forEach((t) => { counts[stateGroup(t.state)]++; });
+    const sig = [counts.all, counts.active, counts.done, counts.failed, state.tasksFilter].join('/');
+    if (sig === tabSig) return;
+    tabSig = sig;
     const tabs = [['all', '全部'], ['active', '进行中'], ['done', '已完成'], ['failed', '失败/中断']];
     $('taskTabs').innerHTML = tabs.map(([k, label]) =>
       `<button data-tab="${k}" class="${state.tasksFilter === k ? 'on' : ''}">${label} ${counts[k] || 0}</button>`).join('');
@@ -294,13 +298,55 @@
 
   const filteredTasks = () => state.tasksFilter === 'all' ? state.tasks : state.tasks.filter((t) => stateGroup(t.state) === state.tasksFilter);
 
+  let pollBusy = false;
   async function pollTasks() {
-    const d = await api('/api/tasks');
-    if (!d || !d.ok) return;
-    state.tasks = d.tasks || [];
-    renderTaskTabs();
-    renderTasks();
-    schedulePoll(state.tasks.some((t) => t.state === 'running' || t.state === 'queued'));
+    if (pollBusy) return;
+    pollBusy = true;
+    try {
+      const d = await api('/api/tasks');
+      if (!d || !d.ok) return;
+      state.tasks = d.tasks || [];
+      renderTaskTabs();
+      renderTasks();
+      schedulePoll(state.tasks.some((t) => t.state === 'running' || t.state === 'queued'));
+    } finally {
+      pollBusy = false;
+    }
+  }
+
+  const taskEls = new Map();
+  let taskSig = '';
+
+  const progressOf = (t) => t.total > 0
+    ? Math.min(100, Math.round(t.done * 100 / t.total))
+    : (t.segTotal ? Math.round(t.segDone * 100 / t.segTotal) : 0);
+
+  function taskSignature(page) {
+    return page.map((t) => [t.id, t.state, t.name, t.url, t.err ? 1 : 0, t.note ? 1 : 0,
+      t.path ? 1 : 0, state.taskSel.has(t.id) ? 1 : 0].join('\u0001')).join('\u0002');
+  }
+
+  function setText(node, text) {
+    if (node && node.textContent !== text) node.textContent = text;
+  }
+
+  // 只更新进度类字段：不重建 DOM，勾选、详情展开、滚动位置都不受影响。
+  function paintTasks(page) {
+    page.forEach((t) => {
+      const el = taskEls.get(t.id);
+      if (!el) return;
+      const pct = progressOf(t);
+      const width = pct + '%';
+      if (el.bar && el.bar.style.width !== width) el.bar.style.width = width;
+      setText(el.pct, pct + '%');
+      const active = t.state === 'running' || t.state === 'queued';
+      const left = (active && t.speed > 0 && t.total > 0) ? fmtTime((t.total - t.done) / t.speed) : '-';
+      setText(el.size, fmtSize(t.done) + (t.total > 0 ? ' / ' + fmtSize(t.total) : ''));
+      setText(el.speed, active ? fmtSpeed(t.speed) : '');
+      setText(el.left, active ? '剩余 ' + left : '');
+      setText(el.segs, t.segTotal ? '分片 ' + t.segDone + '/' + t.segTotal : '');
+      setText(el.note, t.note && !t.err ? t.note : '');
+    });
   }
 
   function renderTasks() {
@@ -313,11 +359,17 @@
     $('taskPageInfo').textContent = list.length ? `第 ${state.taskPage}/${pages} 页 · 共 ${list.length} 条` : '';
     const box = $('tasks');
     if (!list.length) {
+      taskSig = 'empty';
+      taskEls.clear();
       box.innerHTML = '<div class="empty">' + (state.tasks.length ? '没有符合条件的任务' : '还没有任务。<b>去「解析」页贴个链接试试</b>') + '</div>';
       return;
     }
+    const sig = taskSignature(page);
+    if (sig === taskSig && taskEls.size) { paintTasks(page); return; }
+    taskSig = sig;
+    taskEls.clear();
     box.innerHTML = '<div class="tasklist">' + page.map((t) => {
-      const pct = t.total > 0 ? Math.min(100, Math.round(t.done * 100 / t.total)) : (t.segTotal ? Math.round(t.segDone * 100 / t.segTotal) : 0);
+      const pct = progressOf(t);
       const left = (t.speed > 0 && t.total > 0) ? fmtTime((t.total - t.done) / t.speed) : '-';
       const active = t.state === 'running' || t.state === 'queued';
       const canResume = ['paused', 'failed', 'interrupted', 'canceled'].includes(t.state);
@@ -327,7 +379,7 @@
           ? `<button class="link" data-retry="${esc(t.id)}">继续</button><button class="link" data-rmtask="${esc(t.id)}">移除</button>`
           : `<button class="link" data-rmtask="${esc(t.id)}">移除</button>`);
       const detailBtn = (t.err || t.note) ? `<button class="link" data-detail="${esc(t.id)}">详情</button>` : '';
-      return `<div class="task">
+      return `<div class="task" data-tid="${esc(t.id)}">
         <div class="task-body">
         <div class="task-head">
           <input class="sel" type="checkbox" data-tsel="${esc(t.id)}" ${state.taskSel.has(t.id) ? 'checked' : ''}>
@@ -335,14 +387,14 @@
           <span class="task-name" title="${esc(t.name || t.url)}">${esc(t.name || t.url)}</span>
           <span class="task-actions">${actions}${detailBtn}</span>
         </div>
-        <div class="bar"><i style="width:${pct}%"></i></div>
+        <div class="bar"><i data-bar style="width:${pct}%"></i></div>
         <div class="task-info">
-          <span>${pct}%</span>
-          <span>${fmtSize(t.done)}${t.total > 0 ? ' / ' + fmtSize(t.total) : ''}</span>
-          <span>${active ? fmtSpeed(t.speed) : ''}</span>
-          <span>${active ? '剩余 ' + left : ''}</span>
-          <span>${t.segTotal ? '分片 ' + t.segDone + '/' + t.segTotal : ''}</span>
-          ${t.note && !t.err ? `<span>${esc(t.note)}</span>` : ''}
+          <span data-f="pct">${pct}%</span>
+          <span data-f="size">${fmtSize(t.done)}${t.total > 0 ? ' / ' + fmtSize(t.total) : ''}</span>
+          <span data-f="speed">${active ? fmtSpeed(t.speed) : ''}</span>
+          <span data-f="left">${active ? '剩余 ' + left : ''}</span>
+          <span data-f="segs">${t.segTotal ? '分片 ' + t.segDone + '/' + t.segTotal : ''}</span>
+          ${t.note && !t.err ? `<span data-f="note">${esc(t.note)}</span>` : ''}
         </div>
         <div data-detailbox="${esc(t.id)}" hidden>
           ${t.err ? `<pre class="log">${esc(t.err)}</pre><button class="link" data-copyerr="${esc(t.id)}">复制报错</button>` : ''}
@@ -352,22 +404,31 @@
         </div>
       </div>`;
     }).join('') + '</div>';
+
+    page.forEach((t) => {
+      const row = box.querySelector('[data-tid="' + t.id + '"]');
+      if (!row) return;
+      const field = (k) => row.querySelector('[data-f="' + k + '"]');
+      taskEls.set(t.id, {
+        row,
+        bar: row.querySelector('[data-bar]'),
+        pct: field('pct'), size: field('size'), speed: field('speed'),
+        left: field('left'), segs: field('segs'), note: field('note'),
+      });
+    });
   }
 
   let pollTimer = null;
   function schedulePoll(anyRunning) {
     clearTimeout(pollTimer);
-    pollTimer = setTimeout(pollTasks, anyRunning ? 1000 : 8000);
+    const base = anyRunning ? 1000 : 8000;
+    // 页面在后台时降频，别为了看不见的进度每秒刷一次
+    pollTimer = setTimeout(pollTasks, document.hidden ? Math.max(base, 4000) : base);
   }
 
+  // 继续：在原任务上接着下，不新建任务
   async function retryTask(id) {
-    const t = state.tasks.find((x) => x.id === id);
-    if (!t) return;
-    const d = await postJSON('/api/download', {
-      url: t.url, kind: t.kind, variant: t.variant || '', name: t.name || '',
-      audioUrl: t.audioUrl || '', format: t.format || '',
-      referer: t.referer || '', headers: t.headers || '', proxy: t.proxy || '',
-      subdir: t.subdir || '',
+    const d = await postJSON('/api/tasks/' + encodeURIComponent(id) + '/resume', {
       cookie: $('cookie').value.trim(), userAgent: $('ua').value.trim(),
     });
     if (d && d.ok) { toast('已继续，已下好的分片会跳过'); pollTasks(); }
