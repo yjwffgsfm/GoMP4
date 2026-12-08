@@ -59,10 +59,7 @@ func (a *app) handleExtract(w http.ResponseWriter, r *http.Request) {
 			[]string{"-i", src, "-vn", "-c:a", "aac", "-b:a", "192k", dst},
 		)
 	} else {
-		attempts = append(attempts,
-			[]string{"-i", src, "-vn", "-c:a", "libmp3lame", "-q:a", "2", dst},
-			[]string{"-i", src, "-vn", "-c:a", "aac", "-b:a", "192k", "-f", "adts", dst},
-		)
+		attempts = append(attempts, []string{"-i", src, "-vn", "-c:a", "libmp3lame", "-q:a", "2", dst})
 	}
 
 	var lastErr error

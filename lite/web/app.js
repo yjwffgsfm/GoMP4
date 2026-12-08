@@ -73,7 +73,6 @@
       $('pageSub').textContent = meta[1];
       $('pageKicker').textContent = meta[2];
       document.title = meta[0] + ' · GoMP4';
-      document.body.dataset.page = name;
     }
     window.scrollTo({ top: 0 });
   }
@@ -141,7 +140,7 @@
     state.results = [];
     const f = formPayload();
     const btn = engine === 'ytdlp' ? $('btnProbeYtdlp') : $('btnProbe');
-    const label = btn.textContent;
+    const label = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 解析中';
     $('resultCard').hidden = false;
     let ok = 0, bad = 0, usedRule = '';
@@ -169,7 +168,7 @@
       ? `完成：${ok} 条有效${bad ? '，' + bad + ' 条无效' : ''}（已自动套用 ${usedRule} 的请求头）`
       : `完成：${ok} 条有效${bad ? '，' + bad + ' 条无效' : ''}`;
     state.probing = false;
-    btn.disabled = false; btn.textContent = label;
+    btn.disabled = false; btn.innerHTML = label;
     loadHealth();
   }
 

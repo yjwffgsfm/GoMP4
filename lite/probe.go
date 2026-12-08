@@ -71,10 +71,12 @@ func extractTitle(html string) string {
 	return ""
 }
 
-func htmlUnescape(s string) string {
-	r := strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`, "&#39;", "'", "&#x27;", "'", "&nbsp;", " ")
-	return r.Replace(s)
-}
+var htmlReplacer = strings.NewReplacer(
+	"&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`,
+	"&#39;", "'", "&#x27;", "'", "&nbsp;", " ",
+)
+
+func htmlUnescape(s string) string { return htmlReplacer.Replace(s) }
 
 // extractCandidates 从页面里捞出所有可能是媒体的地址。
 func extractCandidates(html, baseURL string) []cand {
@@ -295,13 +297,16 @@ func (a *app) probe(ctx context.Context, rawURL string, opts reqOpts, deep bool)
 	return page, items, nil
 }
 
+// inspectConcurrency 限制同时探测的候选地址数，避免一次解析打出几十个请求。
+const inspectConcurrency = 6
+
 func (a *app) inspectCandidates(ctx context.Context, cands []cand, opts reqOpts) []Item {
 	type result struct {
 		item Item
 		ok   bool
 	}
 	results := make(chan result, len(cands))
-	sem := make(chan struct{}, 6)
+	sem := make(chan struct{}, inspectConcurrency)
 	var wg sync.WaitGroup
 
 	for _, c := range cands {

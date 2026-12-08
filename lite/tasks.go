@@ -237,7 +237,8 @@ func (m *taskManager) newID() string {
 	m.seq++
 	seq := m.seq
 	m.mu.Unlock()
-	return fmt.Sprintf("%x%02d", time.Now().Unix(), seq%100)
+	// 秒级时间 + 递增序号，批量加任务时也不会撞号
+	return fmt.Sprintf("%x%04d", time.Now().Unix(), seq%10000)
 }
 
 func (m *taskManager) add(t *Task) {
@@ -326,26 +327,6 @@ func (m *taskManager) remove(id string) bool {
 		m.save()
 	}
 	return ok
-}
-
-func (m *taskManager) removeFinished() {
-	m.mu.Lock()
-	keep := make([]string, 0, len(m.order))
-	for _, id := range m.order {
-		t, ok := m.byID[id]
-		if !ok {
-			continue
-		}
-		st := t.snapshot().State
-		if st == stateDone || st == stateFailed || st == stateCanceled || st == stateInterrupted {
-			delete(m.byID, id)
-			continue
-		}
-		keep = append(keep, id)
-	}
-	m.order = keep
-	m.mu.Unlock()
-	m.save()
 }
 
 // run 把任务丢到后台跑，统一处理取消/失败/完成。

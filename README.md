@@ -26,7 +26,7 @@ docker compose up -d
 想固定版本，把 compose 里的 `:latest` 换成具体 tag：
 
 ```yaml
-image: ghcr.io/yjwffgsfm/gomp4:v1.3.4
+image: ghcr.io/yjwffgsfm/gomp4:v1.3.5
 ```
 
 ### 方式 B：clone 下来自己构建
@@ -52,8 +52,8 @@ docker compose up -d --build
 
 ## 二、界面
 
-左侧导航 + 右侧内容，四个页面：**解析 / 任务 / 文件 / 设置**。右上角圆钮切换深色 / 浅色（会记住）。
-窗口变窄时侧栏收成图标条，手机上变顶部横向导航。
+左侧导航 + 右侧内容，四个页面：**解析 / 任务 / 文件 / 设置**。右上角「外观」按钮切换深色 / 浅色（会记住）。
+窗口变窄时侧栏收窄，手机上底部换成横向导航条。
 
 ### 解析
 
@@ -74,7 +74,7 @@ docker compose up -d --build
 
 ### 设置
 
-下载参数、域名请求头、工具（从 cURL 提取请求头）、关于。
+下载参数、域名请求头、从 cURL 提取请求头、运行架构说明。
 
 ---
 
@@ -91,7 +91,7 @@ docker compose up -d --build
 取 Cookie：浏览器登录 `bilibili.com` → `F12` → Application → Cookies → `https://www.bilibili.com` →
 复制 **`SESSDATA`** 的值（`F12` → Console 输入 `document.cookie` 复制整段也行）。
 
-填法：解析页「高级选项 → Cookie」粘贴（只贴值会自动补 `SESSDATA=`），点「检测 B 站登录」确认；
+填法：解析页「高级参数 → Cookie」粘贴（只贴值会自动补 `SESSDATA=`），点「检测 B 站登录」确认；
 或存到「设置 → 默认 Cookie」长期生效。
 
 > `SESSDATA` 等于账号凭据，别外传。它会过期，突然只有 480P 时重新取一次。
@@ -107,7 +107,7 @@ docker compose up -d --build
 - **从浏览器抄**（推荐）：`F12` → Network → 右键那条媒体请求 → **Copy as cURL** →
   到「设置 → 工具 → 从 cURL 提取请求头」粘进去，会自动挑出 `Referer` / `Origin` / `Cookie` / `UA`，
   然后「保存为该域名规则」或「填入解析页请求头」。
-- **手写**：解析页「高级选项 → 附加请求头」，一行一个 `键: 值`。
+- **手写**：解析页「高级参数 → 附加请求头」，一行一个 `键: 值`。
 
 规则按域名保存，解析成功一次就会自动记住；**解析网页时会忽略规则里的 `Referer`**（改用当前页当来源），
 避免换了视频带错来源页；只有下载时才用完整规则。
@@ -121,7 +121,7 @@ echo 'PROXY_URL=socks5://127.0.0.1:1080' >> config/app.env
 docker compose up -d
 ```
 
-每个任务也能在「高级选项 → 代理」里单独选（跟随全局 / 不使用 / 自定义）。
+每个任务也能在「高级参数 → 代理」里单独选（跟随全局 / 不使用 / 自定义）。
 
 ### 域名被投毒
 

@@ -256,8 +256,9 @@ type mpdInfo struct {
 }
 
 var (
-	repTagRe  = regexp.MustCompile(`(?is)<Representation\b([^>]*)>`)
-	attrMapRe = regexp.MustCompile(`([A-Za-z0-9:_-]+)\s*=\s*"([^"]*)"`)
+	repTagRe      = regexp.MustCompile(`(?is)<Representation\b([^>]*)>`)
+	attrMapRe     = regexp.MustCompile(`([A-Za-z0-9:_-]+)\s*=\s*"([^"]*)"`)
+	mpdDurationRe = regexp.MustCompile(`(?is)mediaPresentationDuration\s*=\s*"([^"]*)"`)
 )
 
 // parseMPD 只做展示用的轻量解析：列出各档位并识别 DRM。
@@ -269,7 +270,7 @@ func parseMPD(data []byte) *mpdInfo {
 		strings.Contains(strings.ToLower(text), "playready") {
 		info.DRM = "受 DRM 保护"
 	}
-	if m := regexp.MustCompile(`(?is)mediaPresentationDuration\s*=\s*"([^"]*)"`).FindStringSubmatch(text); len(m) == 2 {
+	if m := mpdDurationRe.FindStringSubmatch(text); len(m) == 2 {
 		info.Duration = m[1]
 	}
 	for _, m := range repTagRe.FindAllStringSubmatch(text, -1) {

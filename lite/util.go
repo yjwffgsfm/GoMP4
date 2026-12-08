@@ -40,24 +40,31 @@ func (o reqOpts) child() reqOpts {
 	}
 }
 
+// splitHeaderLine 把一行「键: 值」拆开；空行、注释、缺键或缺值都返回 false。
+func splitHeaderLine(line string) (key, val string, ok bool) {
+	line = strings.TrimSpace(line)
+	if line == "" || strings.HasPrefix(line, "#") {
+		return "", "", false
+	}
+	i := strings.IndexByte(line, ':')
+	if i <= 0 {
+		return "", "", false
+	}
+	key = strings.TrimSpace(line[:i])
+	val = strings.TrimSpace(line[i+1:])
+	if key == "" || val == "" || strings.ContainsAny(key, " \t\r") {
+		return "", "", false
+	}
+	return key, val, true
+}
+
 // parseHeaderLines 把「一行一个 Header」的文本解析成键值对，忽略空行和 # 注释。
 func parseHeaderLines(raw string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(raw, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
+		if key, val, ok := splitHeaderLine(line); ok {
+			out[key] = val
 		}
-		i := strings.IndexByte(line, ':')
-		if i <= 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:i])
-		val := strings.TrimSpace(line[i+1:])
-		if key == "" || val == "" {
-			continue
-		}
-		out[key] = val
 	}
 	return out
 }

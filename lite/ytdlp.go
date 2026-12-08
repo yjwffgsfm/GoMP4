@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -137,7 +138,7 @@ func (a *app) probeYtdlp(ctx context.Context, rawURL string, opts reqOpts) (*pag
 			Bandwidth: 0,
 		})
 	}
-	sortItemsBySize(items)
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Size > items[j].Size })
 	for i := range items {
 		items[i].ID = fmt.Sprintf("y%d", i)
 	}
@@ -145,14 +146,6 @@ func (a *app) probeYtdlp(ctx context.Context, rawURL string, opts reqOpts) (*pag
 		return page, nil, fmt.Errorf("yt-dlp 没给出可用格式")
 	}
 	return page, items, nil
-}
-
-func sortItemsBySize(items []Item) {
-	for i := 1; i < len(items); i++ {
-		for j := i; j > 0 && items[j-1].Size < items[j].Size; j-- {
-			items[j-1], items[j] = items[j], items[j-1]
-		}
-	}
 }
 
 func firstLines(s string, n int) string {

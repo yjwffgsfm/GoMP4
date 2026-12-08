@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.3.4"
+const appVersion = "1.3.5"
 
 const defaultDoH = "https://doh.pub/dns-query,https://dns.alidns.com/resolve"
 
@@ -69,6 +69,7 @@ func main() {
 	a.doh = newDoH(envStr("DOH_URL", defaultDoH), envStr("INSECURE_TLS", "0") == "1")
 	a.hosts = newHostsMap([]string{"/etc/hosts", filepath.Join(a.configDir, "hosts")})
 	a.fetcher = newFetcher(a.allowPrivate, envStr("INSECURE_TLS", "0") == "1", a.settings.Agent(), envStr("PROXY_URL", ""), a.doh, a.hosts)
+	a.bili = &biliAdapter{a: a}
 	a.tasks = newTaskManager(a)
 	pruneTempDirs(filepath.Join(a.dataDir, "tmp"), 7*24*time.Hour)
 
@@ -137,6 +138,10 @@ func withBasicAuth(creds string, next http.Handler) http.Handler {
 	})
 }
 
+// 页面只加载自己的脚本与样式；style-src 放行 inline 是因为列表里用了行内宽度。
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+
 // withSecurityHeaders 关掉 MIME 嗅探与跨站引用，页面只允许同源内嵌（播放器用）。
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +149,7 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -192,7 +198,6 @@ func (a *app) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"ffmpeg":   a.ffmpegAvailable(),
 		"ytdlp":    a.ytdlpAvailable(),
 		"diskFree": diskFree(a.dlDir),
-		"download": a.dlDir,
 		"auth":     a.basicAuth != "",
 	})
 }
@@ -327,13 +332,38 @@ func (a *app) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) handlePutSettings(w http.ResponseWriter, r *http.Request) {
-	var s Settings
-	if err := decodeJSON(r, &s); err != nil {
+	// 只覆盖请求里带了字段的项，没带的沿用当前值，避免半份请求把设置清零
+	var patch struct {
+		Concurrency    *int    `json:"concurrency"`
+		UserAgent      *string `json:"userAgent"`
+		AutoRemux      *bool   `json:"autoRemux"`
+		SaveSubdir     *string `json:"saveSubdir"`
+		DefaultCookie  *string `json:"defaultCookie"`
+		DeleteSegments *bool   `json:"deleteSegments"`
+	}
+	if err := decodeJSON(r, &patch); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	// 界面只提交下载参数；域名请求头规则由「请求头」接口单独维护，这里原样保留
-	s.HeaderRules = a.settings.Get().HeaderRules
+	s := a.settings.Get()
+	if patch.Concurrency != nil {
+		s.Concurrency = *patch.Concurrency
+	}
+	if patch.UserAgent != nil {
+		s.UserAgent = *patch.UserAgent
+	}
+	if patch.AutoRemux != nil {
+		s.AutoRemux = *patch.AutoRemux
+	}
+	if patch.SaveSubdir != nil {
+		s.SaveSubdir = *patch.SaveSubdir
+	}
+	if patch.DefaultCookie != nil {
+		s.DefaultCookie = *patch.DefaultCookie
+	}
+	if patch.DeleteSegments != nil {
+		s.DeleteSegments = *patch.DeleteSegments
+	}
 	if err := a.settings.Set(s); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -354,6 +384,9 @@ func (a *app) handleStatic(w http.ResponseWriter, r *http.Request) {
 		ctype = "text/css; charset=utf-8"
 	case "app.js":
 		ctype = "application/javascript; charset=utf-8"
+	case "favicon.ico":
+		w.WriteHeader(http.StatusNoContent)
+		return
 	default:
 		http.NotFound(w, r)
 		return

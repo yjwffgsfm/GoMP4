@@ -47,9 +47,6 @@ func (a *app) handleBiliCheck(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errString("没填 Cookie：先登录 bilibili.com，F12 → Application → Cookies 里复制 SESSDATA，格式为 SESSDATA=一大串"))
 		return
 	}
-	if a.bili == nil {
-		a.bili = &biliAdapter{a: a}
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	out, err := a.bili.navCheck(ctx, cookie)

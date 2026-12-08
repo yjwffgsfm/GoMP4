@@ -25,13 +25,12 @@ func (a *app) runMux(ctx context.Context, t *Task, req downloadReq) error {
 	if err != nil {
 		return err
 	}
-	base := req.Name
+	base := sanitizeName(req.Name)
 	if base == "" {
 		base = "mux-" + t.ID
 	}
-	base = strings.TrimSuffix(sanitizeName(base), filepath.Ext(sanitizeName(base)))
-	if base == "" {
-		base = "mux-" + t.ID
+	if stem := strings.TrimSuffix(base, filepath.Ext(base)); stem != "" {
+		base = stem
 	}
 	t.setName(base + ".mp4")
 

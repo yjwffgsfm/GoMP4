@@ -89,24 +89,12 @@ var ignoredHeaderKeys = map[string]bool{
 func filterHeaderText(raw string) string {
 	kept := []string{}
 	for _, line := range strings.Split(raw, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		i := strings.IndexByte(line, ':')
-		if i <= 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:i])
-		val := strings.TrimSpace(line[i+1:])
-		if key == "" || val == "" {
+		key, val, ok := splitHeaderLine(line)
+		if !ok {
 			continue
 		}
 		low := strings.ToLower(key)
-		if keep, ok := ignoredHeaderKeys[low]; ok && keep {
-			continue
-		}
-		if strings.HasPrefix(low, "sec-") {
+		if ignoredHeaderKeys[low] || strings.HasPrefix(low, "sec-") {
 			continue
 		}
 		kept = append(kept, key+": "+val)
@@ -119,16 +107,11 @@ func filterHeaderText(raw string) string {
 func stripRefererRule(raw string) string {
 	kept := []string{}
 	for _, line := range strings.Split(raw, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
+		key, val, ok := splitHeaderLine(line)
+		if !ok || strings.EqualFold(key, "referer") {
 			continue
 		}
-		if i := strings.IndexByte(line, ':'); i > 0 {
-			if strings.EqualFold(strings.TrimSpace(line[:i]), "referer") {
-				continue
-			}
-		}
-		kept = append(kept, line)
+		kept = append(kept, key+": "+val)
 	}
 	return strings.Join(kept, "\n")
 }

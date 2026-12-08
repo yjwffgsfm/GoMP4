@@ -149,7 +149,6 @@ func (a *app) runDirect(ctx context.Context, t *Task, req downloadReq) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
-		_ = resp.Body.Close()
 		_ = os.Remove(part)
 		offset = 0
 		resp, err = a.fetcher.stream(ctx, req.URL, opts)
@@ -161,6 +160,11 @@ func (a *app) runDirect(ctx context.Context, t *Task, req downloadReq) error {
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("目标返回 HTTP %d", resp.StatusCode)
 	}
+	// 服务器不认 Range，返回了整份文件：丢掉已下的残片重写，否则内容会重复
+	if offset > 0 && resp.StatusCode != http.StatusPartialContent {
+		_ = os.Remove(part)
+		offset = 0
+	}
 
 	total := resp.ContentLength
 	if offset > 0 && total > 0 {
@@ -168,6 +172,12 @@ func (a *app) runDirect(ctx context.Context, t *Task, req downloadReq) error {
 	}
 	t.setName(name)
 	t.setTotal(total)
+	// 已下载的部分要算进进度，否则续传完成时会停在 99%
+	if offset > 0 {
+		t.mu.Lock()
+		t.Done = offset
+		t.mu.Unlock()
+	}
 
 	f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
@@ -281,7 +291,7 @@ func (a *app) runHLS(ctx context.Context, t *Task, req downloadReq) error {
 		base = "hls-" + t.ID
 	}
 	earlyExt := ".ts"
-	if pl.isFMP4() || a.settings.Get().AutoRemux {
+	if pl.isFMP4() || (a.settings.Get().AutoRemux && a.ffmpegAvailable()) {
 		earlyExt = ".mp4"
 	}
 	t.setName(base + earlyExt)
@@ -568,14 +578,20 @@ func (a *app) runDASH(ctx context.Context, t *Task, req downloadReq) error {
 	t.setName(filepath.Base(out))
 
 	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
-	if req.Cookie != "" || req.Referer != "" {
-		hdr := ""
-		if req.Referer != "" {
-			hdr += "Referer: " + req.Referer + "\r\n"
+	hdr := ""
+	if req.Referer != "" {
+		hdr += "Referer: " + req.Referer + "\r\n"
+	}
+	if req.Cookie != "" {
+		hdr += "Cookie: " + req.Cookie + "\r\n"
+	}
+	// 用户填的附加头（Origin 之类）也要带给 ffmpeg，否则清单会被拒
+	for _, line := range strings.Split(req.Headers, "\n") {
+		if k, v, ok := splitHeaderLine(line); ok {
+			hdr += k + ": " + v + "\r\n"
 		}
-		if req.Cookie != "" {
-			hdr += "Cookie: " + req.Cookie + "\r\n"
-		}
+	}
+	if hdr != "" {
 		args = append(args, "-headers", hdr)
 	}
 	if req.UA != "" {
@@ -709,5 +725,3 @@ func (a *app) uniqueName(dir, name string) string {
 	}
 	return fmt.Sprintf("%s-%d%s", stem, time.Now().Unix(), ext)
 }
-
-func (a *app) diskFree() int64 { return diskFree(a.dlDir) }

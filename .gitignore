@@ -6,4 +6,5 @@
 
 # 构建产物
 /build/
+/lite/gomp4
 *.exe

@@ -27,7 +27,7 @@ lite/
 ├── dns.go              /api/dns 诊断
 ├── util.go             文件名清洗、Cookie 规范化、Header 解析、临时目录键与清理
 └── web/                前端（go:embed，无框架、无外链）
-    ├── index.html      页面结构（五个标签页）
+    ├── index.html      页面结构（四个标签页）
     ├── app.css         样式（浅色 / 深色主题）
     └── app.js          交互逻辑
 ```
@@ -63,18 +63,17 @@ lite/
 | POST | `/api/convert` | `{name}`：`.ts` → `.mp4` |
 | POST | `/api/extract` | `{name,format?}`：提取音轨（m4a / mp3） |
 | GET | `/api/files` · `DELETE /api/files?name=` · `GET /files/{name}` | 列 / 删 / 下载（支持 Range） |
-| GET/PUT | `/api/settings` | 读写设置 |
+| GET/PUT | `/api/settings` | 读写设置（PUT 只改请求里带了的字段） |
 | GET/PUT/DELETE | `/api/header-rules` | 域名请求头的查询 / 新增修改 / 删除 |
 | POST | `/api/parse-curl` | 从浏览器复制的 cURL 里提取请求头 |
 | GET | `/app.css` `/app.js` | 前端静态资源（`/` 返回 index.html） |
-
 | GET | `/api/dns?name=` | 解析诊断（pin、DoH 候选、最终 IP、来源） |
 | GET | `/api/bili/check?cookie=` | B 站 nav 验证 Cookie |
 
 ## 构建与体积
 
 ```bash
-docker compose up -d --build                      # ffmpeg + yt-dlp，镜像约 313MB
+docker compose up -d --build                      # ffmpeg + yt-dlp，镜像约 310MB
 WITH_YTDLP=0 docker compose up -d --build          # 去掉 yt-dlp，小约 110MB
 WITH_FFMPEG=0 WITH_YTDLP=0 docker compose up -d --build   # 最小，但只能出 .ts
 ```

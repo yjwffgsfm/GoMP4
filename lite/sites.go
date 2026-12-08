@@ -92,7 +92,7 @@ func (ad *biliAdapter) matches(u *url.URL) bool {
 	switch {
 	case host == "b23.tv" || strings.HasSuffix(host, ".b23.tv"):
 		return true
-	case strings.HasSuffix(host, "bilibili.com"):
+	case host == "bilibili.com" || strings.HasSuffix(host, ".bilibili.com"):
 		return strings.Contains(u.Path, "/video/") || strings.Contains(u.Path, "/list/")
 	case strings.HasSuffix(host, ".bilivideo.com") || strings.HasSuffix(host, ".hdslb.com"):
 		return true
@@ -327,9 +327,6 @@ func (a *app) probeSite(ctx context.Context, rawURL string, opts reqOpts, deep b
 	if err != nil {
 		return nil, nil, false, nil
 	}
-	if a.bili == nil {
-		a.bili = &biliAdapter{a: a}
-	}
 	if a.bili.matches(u) {
 		// 直接贴 CDN 地址时不走视频页逻辑
 		host := strings.ToLower(u.Host)
@@ -350,7 +347,7 @@ func biliDirectReferer(rawURL string) string {
 	}
 	host := strings.ToLower(u.Host)
 	if strings.HasSuffix(host, ".bilivideo.com") || strings.HasSuffix(host, ".hdslb.com") ||
-		strings.HasSuffix(host, ".bilibili.com") {
+		host == "bilibili.com" || strings.HasSuffix(host, ".bilibili.com") {
 		return biliReferer
 	}
 	return ""

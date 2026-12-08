@@ -43,7 +43,7 @@ func (a *app) handleFiles(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	sort.SliceStable(files, func(i, j int) bool { return files[i].MTime > files[j].MTime })
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "files": files, "dir": a.dlDir})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "files": files})
 }
 
 func (a *app) handleDeleteFile(w http.ResponseWriter, r *http.Request) {

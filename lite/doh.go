@@ -72,7 +72,25 @@ func (d *dohResolver) String() string {
 	return strings.Join(d.endpoints, " , ")
 }
 
-// poisonedIP 识别常见的投毒/劫持地址：Facebook、Dropbox 等被拿来当黑洞的网段。
+// poisonedNets 是投毒常用来当黑洞的网段：Facebook（含 2a03:2880::/32）、Dropbox 等。
+var poisonedNets = parseCIDRs(
+	"2a03:2880::/32",
+	"31.13.24.0/21", "31.13.64.0/18", "66.220.144.0/20", "69.171.224.0/19",
+	"157.240.0.0/16", "173.252.64.0/18", "179.60.192.0/22", "185.60.216.0/22",
+	"204.15.20.0/22", "108.160.160.0/20", "162.125.0.0/16", "45.58.64.0/20",
+)
+
+func parseCIDRs(list ...string) []*net.IPNet {
+	out := make([]*net.IPNet, 0, len(list))
+	for _, s := range list {
+		if _, n, err := net.ParseCIDR(s); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// poisonedIP 判断地址是否属于本机 / 保留段 / 投毒网段。
 func poisonedIP(ip net.IP) bool {
 	if ip == nil {
 		return true
@@ -80,18 +98,8 @@ func poisonedIP(ip net.IP) bool {
 	if ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
 		return true
 	}
-	v4 := ip.To4()
-	if v4 == nil {
-		// 2a03:2880::/32 是 Facebook 的 IPv6，投毒常拿它冒充
-		return strings.HasPrefix(strings.ToLower(ip.String()), "2a03:2880")
-	}
-	blocks := []string{
-		"31.13.24.0/21", "31.13.64.0/18", "66.220.144.0/20", "69.171.224.0/19",
-		"157.240.0.0/16", "173.252.64.0/18", "179.60.192.0/22", "185.60.216.0/22",
-		"204.15.20.0/22", "108.160.160.0/20", "162.125.0.0/16", "45.58.64.0/20",
-	}
-	for _, b := range blocks {
-		if _, cidr, err := net.ParseCIDR(b); err == nil && cidr.Contains(v4) {
+	for _, n := range poisonedNets {
+		if n.Contains(ip) {
 			return true
 		}
 	}
@@ -154,7 +162,7 @@ func (d *dohResolver) lookup(ctx context.Context, host string) []net.IP {
 	}
 	d.mu.Unlock()
 
-	// 多个 DoH 并发问，谁先给答案就先收
+	// 多个 DoH 并发问，收齐后合并去重
 	type result struct{ ips []net.IP }
 	ch := make(chan result, len(d.endpoints))
 	for _, ep := range d.endpoints {
