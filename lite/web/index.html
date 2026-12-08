@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark light">
 <meta name="description" content="GoMP4 — 本地媒体解析与下载驾驶舱">
 <title>GoMP4 · 媒体驾驶舱</title>
-<link rel="stylesheet" href="/app.css?v=1.4.4">
+<link rel="stylesheet" href="/app.css?v=1.4.5">
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"><span class="backdrop-word">GoMP4</span><span class="backdrop-glow"></span></div>
@@ -15,9 +15,8 @@
 <header class="topline">
   <div class="identity">
     <span class="identity-mark">Go</span>
-    <div><b>GoMP4</b><span>本地媒体下载工具</span></div>
+    <div><b>GoMP4</b><span>本地媒体下载工具</span><span class="identity-ver">版本 <span id="ver">v1.4.5</span></span></div>
   </div>
-  <div class="topline-center"><span>本地处理</span><i></i><span id="ver">v-</span></div>
   <div class="topline-actions">
     <div class="health-pill"><i class="pulse"></i><span id="healthText">正在连接</span></div>
     <button class="theme-btn" id="btnTheme" title="切换深色 / 浅色" aria-label="切换主题">
@@ -59,7 +58,6 @@
             <div class="input-meta"><span id="probeHint">每行一个链接，行尾可跟「名称」「子目录」</span><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span></div>
           </div>
         </div>
-        <div class="format-rail"><span>HLS / M3U8</span><span>DASH</span><span>哔哩哔哩</span><span>YT-DLP</span><span>直链文件</span></div>
       </div>
 
       <details class="adv parameter-drawer">
@@ -171,6 +169,6 @@
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="/app.js?v=1.4.4"></script>
+<script src="/app.js?v=1.4.5"></script>
 </body>
 </html>
