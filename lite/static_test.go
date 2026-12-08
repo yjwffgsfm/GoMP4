@@ -71,6 +71,11 @@ func TestStaticIndexNoCache(t *testing.T) {
 	if !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("类型=%q", w.Header().Get("Content-Type"))
 	}
+	// 资源必须带版本号：升级后浏览器不能继续用旧脚本，否则新后端配旧前端会直接“解析失灵”
+	body := w.Body.String()
+	if !strings.Contains(body, "app.js?v=") || !strings.Contains(body, "app.css?v=") {
+		t.Fatal("静态资源缺少版本号")
+	}
 }
 
 func TestStaticUnknownAndFavicon(t *testing.T) {

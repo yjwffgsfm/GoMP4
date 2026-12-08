@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.4.0"
+const appVersion = "1.4.1"
 
 const defaultDoH = "https://doh.pub/dns-query,https://dns.alidns.com/resolve"
 
@@ -178,6 +178,10 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 func withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		// 解析是长请求：先记到达，再记完成。卡住时能一眼看出请求到底有没有进来。
+		if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/probe") {
+			log.Printf("解析请求到达 | %s", r.URL.Path)
+		}
 		next.ServeHTTP(w, r)
 		if !strings.HasPrefix(r.URL.Path, "/api/tasks") {
 			log.Printf("%s %s %.0fms", r.Method, r.URL.Path, time.Since(start).Seconds()*1000)

@@ -86,6 +86,9 @@ lite/
 
 ## 构建与体积
 
+发版时要一起改三处版本号：`main.go` 的 `appVersion`、`web/index.html` 里 `app.js?v=` / `app.css?v=`、
+以及根目录 README / compose 里的镜像 tag。资源带版本号是为了升级后浏览器不会继续用旧脚本。
+
 ```bash
 docker compose up -d --build                      # ffmpeg + yt-dlp，镜像约 310MB
 WITH_YTDLP=0 docker compose up -d --build          # 去掉 yt-dlp，小约 110MB

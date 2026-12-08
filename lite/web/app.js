@@ -144,31 +144,37 @@
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 解析中';
     $('resultCard').hidden = false;
     let ok = 0, bad = 0, usedRule = '';
-    for (let i = 0; i < jobs.length; i++) {
-      const job = jobs[i];
-      $('probeHint').textContent = `解析中 ${i + 1}/${jobs.length}：${job.url}`;
-      const body = Object.assign({ url: job.url, engine: engine || '' }, f);
-      delete body.subdir;
-      let d;
-      try { d = await postJSON('/api/probe', body); } catch (e) { d = { ok: false, error: e.message }; }
-      if (d && d.ok) {
-        ok++;
-        if (d.usedRule) {
-          usedRule = d.usedRule;
-          if (!$('headers').value.trim() && d.headersUsed) $('headers').value = d.headersUsed;
+    try {
+      for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        $('probeHint').textContent = `解析中 ${i + 1}/${jobs.length}：${job.url}`;
+        const body = Object.assign({ url: job.url, engine: engine || '' }, f);
+        delete body.subdir;
+        let d;
+        try { d = await postJSON('/api/probe', body); } catch (e) { d = { ok: false, error: e.message }; }
+        if (d && d.ok) {
+          ok++;
+          if (d.usedRule) {
+            usedRule = d.usedRule;
+            if (!$('headers').value.trim() && d.headersUsed) $('headers').value = d.headersUsed;
+          }
+          state.results.push({ url: job.url, name: job.name, subdir: job.subdir, title: (d.page && d.page.title) || '', error: '', items: d.items || [] });
+        } else {
+          bad++;
+          state.results.push({ url: job.url, name: job.name, subdir: job.subdir, title: '', error: (d && d.error) || '解析失败', items: [] });
         }
-        state.results.push({ url: job.url, name: job.name, subdir: job.subdir, title: (d.page && d.page.title) || '', error: '', items: d.items || [] });
-      } else {
-        bad++;
-        state.results.push({ url: job.url, name: job.name, subdir: job.subdir, title: '', error: (d && d.error) || '解析失败', items: [] });
+        renderResults();
       }
-      renderResults();
+    } catch (e) {
+      toast('解析中断：' + (e && e.message ? e.message : e), true);
+    } finally {
+      // 无论中间抛什么，都要把状态和按钮还原，否则这个页面会一直卡在「解析中」
+      state.probing = false;
+      btn.disabled = false; btn.innerHTML = label;
     }
     $('probeHint').textContent = usedRule
       ? `完成：${ok} 条有效${bad ? '，' + bad + ' 条无效' : ''}（已自动套用 ${usedRule} 的请求头）`
       : `完成：${ok} 条有效${bad ? '，' + bad + ' 条无效' : ''}`;
-    state.probing = false;
-    btn.disabled = false; btn.innerHTML = label;
     loadHealth();
   }
 
