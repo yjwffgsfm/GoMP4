@@ -1,6 +1,6 @@
 # 只用现成镜像，不构建源码。
 # 用法：把本文件存成 docker-compose.yml，docker compose up -d
-# 想要固定版本就把 latest 换成具体 tag，例如 ghcr.io/yjwffgsfm/gomp4:v1.4.5
+# 想要固定版本就把 latest 换成具体 tag，例如 ghcr.io/yjwffgsfm/gomp4:v1.4.6
 services:
   gomp4:
     image: ghcr.io/yjwffgsfm/gomp4:latest
