@@ -96,14 +96,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline: 2px solid 
 .machine-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font: 7px/1.4 ui-monospace,monospace; letter-spacing: .13em; }
 .machine-bar > span:first-child { display: flex; align-items: center; gap: 7px; color: var(--orange); }
 .machine-bar i { width: 5px; height: 5px; background: var(--orange); }
-.ingest-layout { display: grid; grid-template-columns: minmax(230px,.76fr) minmax(390px,1.24fr); }
-.ingest-intro { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 34px 30px; border-right: 1px solid var(--line); background: linear-gradient(140deg,var(--orange-soft),transparent 75%); }
-.ingest-intro h2 { margin: 12px 0 14px; font-size: clamp(34px,3.4vw,49px); font-weight: 620; line-height: 1.17; letter-spacing: -.065em; }
-.ingest-intro h2 em { color: var(--orange); font-style: normal; }
-.ingest-intro p { max-width: 290px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.85; }
-.intro-line { display: flex; align-items: center; gap: 10px; margin-top: 28px; }
-.intro-line span { width: 38px; height: 2px; background: var(--orange); }
-.intro-line b { color: var(--muted); font: 7px/1 ui-monospace,monospace; letter-spacing: .12em; }
+.ingest-layout { display: grid; grid-template-columns: 1fr; }
 .ingest-form { min-width: 0; padding: 30px; }
 .field-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
 .field-label label { color: var(--ink-2); font-size: 10px; font-weight: 570; }
@@ -111,7 +104,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline: 2px solid 
 .input-shell { display: flex; min-width: 0; border: 1px solid var(--line-hot); background: rgba(5,4,3,.34); }
 [data-theme="light"] .input-shell { background: rgba(255,255,255,.55); }
 .input-gutter { width: 38px; flex: 0 0 38px; padding: 15px 10px; border-right: 1px solid var(--line); color: var(--orange); font: 8px/2.65 ui-monospace,monospace; text-align: right; opacity: .55; user-select: none; }
-.input-shell textarea { min-height: 142px; padding: 13px 14px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: 10px/2.1 ui-monospace,SFMono-Regular,Consolas,monospace !important; }
+.input-shell textarea { min-height: 190px; padding: 13px 14px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: 10px/2.1 ui-monospace,SFMono-Regular,Consolas,monospace !important; }
 .ingest-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
 .ingest-actions .primary { min-width: 140px; }
 .ingest-actions .primary span { margin-left: 16px; }
@@ -298,11 +291,6 @@ pre.log { max-height: 220px; margin: 10px 0; padding: 12px; overflow: auto; bord
   .cockpit { grid-template-columns: 240px minmax(0,1fr); }
   .context-panel { padding-inline: 24px; }
   .workspace { padding-inline: 26px; }
-  .ingest-layout { grid-template-columns: 1fr; }
-  .ingest-intro { padding: 25px 28px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .ingest-intro h2 { font-size: 38px; }
-  .ingest-intro p { max-width: 520px; }
-  .intro-line { margin-top: 18px; }
   .ledger-block { grid-template-columns: 130px minmax(0,1fr); gap: 18px; }
   .ledger-content .formgrid { grid-template-columns: 1fr; }
 }
@@ -316,8 +304,6 @@ pre.log { max-height: 220px; margin: 10px 0; padding: 12px; overflow: auto; bord
   .context-panel > p { max-width: 430px; }
   .telemetry { display: none; }
   .workspace { padding: 26px 26px 112px; }
-  .ingest-layout { grid-template-columns: minmax(220px,.75fr) minmax(360px,1.25fr); }
-  .ingest-intro { border-right: 1px solid var(--line); border-bottom: 0; }
   .ledger-content .formgrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 720px) {
@@ -331,9 +317,6 @@ pre.log { max-height: 220px; margin: 10px 0; padding: 12px; overflow: auto; bord
   .context-panel h1 { font-size: 42px; }
   .context-panel > p { max-width: 260px; font-size: 10px; }
   .workspace { padding: 18px 13px 98px; }
-  .ingest-layout { grid-template-columns: 1fr; }
-  .ingest-intro { padding: 23px 20px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .ingest-intro h2 { font-size: 37px; }
   .ingest-form { padding: 20px 16px; }
   .input-shell textarea { min-height: 135px; font-size: 9px !important; }
   .input-gutter { width: 31px; flex-basis: 31px; padding-inline: 7px; }
@@ -385,8 +368,6 @@ pre.log { max-height: 220px; margin: 10px 0; padding: 12px; overflow: auto; bord
 .telemetry-row b { font-size: 12px; }
 .micro { font-size: 11px; letter-spacing: .06em; }
 .machine-bar { font-size: 11px; letter-spacing: .04em; }
-.ingest-intro p { font-size: 13px; }
-.intro-line b { font-size: 11px; letter-spacing: .04em; }
 .field-label label { font-size: 13px; }
 .field-label span { font-size: 11px; letter-spacing: .03em; }
 .input-gutter { font-size: 12px; line-height: 1.95; }

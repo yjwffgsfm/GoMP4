@@ -26,7 +26,7 @@ docker compose up -d
 想固定版本，把 compose 里的 `:latest` 换成具体 tag：
 
 ```yaml
-image: ghcr.io/yjwffgsfm/gomp4:v1.4.3
+image: ghcr.io/yjwffgsfm/gomp4:v1.4.4
 ```
 
 ### 方式 B：clone 下来自己构建
